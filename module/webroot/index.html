@@ -129,6 +129,12 @@
     <div class="row"><div class="lbl"><b>Auto-target all apps</b><small>Target every user app in TEESim + HMA (Xposed excluded)</small></div><label class="sw"><input type="checkbox" data-k="auto_target"><i></i></label></div>
     <div class="row"><div class="lbl"><b>Manage HMA-OSS</b><small>Hide root/modules from targets (keeps your config)</small></div><label class="sw"><input type="checkbox" data-k="manage_hma"><i></i></label></div>
     <div class="row"><div class="lbl"><b>Restart GMS on sync</b><small>Run PIFork's killpi.sh (DroidGuard + Play Store)</small></div><label class="sw"><input type="checkbox" data-k="restart_gms_on_sync"><i></i></label></div>
+    <div class="row" style="flex-direction:column;align-items:stretch"><div class="lbl"><b>Fingerprint source</b></div>
+      <div class="seg" id="pifSource"><button type="button" data-src="canary">Canary (PIFork)</button><button type="button" data-src="beta">Beta</button></div>
+      <div class="note" id="srcHint" style="margin-top:2px"></div></div>
+    <label class="field" id="betaDevField"><span>Beta device</span>
+      <input class="inp" id="betaDev" placeholder="random" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <div class="btns" id="betaDevBtns"><button id="saveBetaDev">Save device</button></div>
     <div class="row" style="flex-direction:column;align-items:stretch"><div class="lbl"><b>TEESimulator mode</b></div>
       <div class="seg" id="teesimMode"><button type="button" data-mode="generation">Generation (Default)</button><button type="button" data-mode="patch">Patch</button></div>
       <div class="note" id="modeHint" style="margin-top:2px"></div></div>
@@ -227,6 +233,8 @@ async function refresh(){
     $("#interval").value=s.interval_sec||"3600";
     $("#secPatch").value=(s.security_patch&&s.security_patch!=="auto")?s.security_patch:"";
     showMode(s.teesim_mode);
+    showSrc(s.pif_source);
+    $("#betaDev").value=s.beta_device||"";
   }catch(e){termWrite("ERROR: "+e.message);}
   try{const v=await exec(`${SH} version`);if(v.stdout.trim())$("#ver").textContent=v.stdout.trim()+" · orchestrator";}catch(e){}
   try{const a=await exec(`${SH} apps-get`);$("#apps").value=a.stdout.replace(/\s+$/,"");}catch(e){}
@@ -279,6 +287,29 @@ $("#saveApps").onclick=async()=>{
 };
 $("#saveHide").onclick=async()=>{
   await exec(`${SH} hide-set ${b64($("#hide").value)}`);toast("Hide-list saved");
+};
+// Fingerprint source: PIFork's Canary fetch or KeepStrong's Pixel Beta fetch.
+const SRC_HINT={
+  canary:"Runs PlayIntegrityFork's own fetch (Pixel Canary print) on Action / boot.",
+  beta:"Fetches the newest Pixel Beta print (exact fingerprint + patch from the OTA) on Action / boot. Device: empty = random, match = this phone, or a codename like tangorpro."
+};
+function showSrc(v){
+  v=v==="beta"?"beta":"canary";
+  document.querySelectorAll("#pifSource button").forEach(b=>b.classList.toggle("on",b.dataset.src===v));
+  $("#srcHint").textContent=SRC_HINT[v];
+  $("#betaDevField").style.display=$("#betaDevBtns").style.display=v==="beta"?"":"none";
+}
+document.querySelectorAll("#pifSource button").forEach(b=>{
+  b.onclick=async()=>{
+    const v=b.dataset.src;showSrc(v);
+    try{await exec(`${SH} set pif_source ${v}`);toast("Fingerprint source: "+v+" (applies on next Sync)");}
+    catch(e){toast("Could not save");refresh();}
+  };
+});
+$("#saveBetaDev").onclick=async()=>{
+  const v=($("#betaDev").value||"").trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
+  $("#betaDev").value=v;
+  await exec(`${SH} set beta_device ${v}`);toast("Beta device: "+(v||"random"));
 };
 // TEESimulator mode: segmented toggle like PlayIntegrityFork's AutoPIF mode.
 const MODE_HINT={

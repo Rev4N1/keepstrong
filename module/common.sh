@@ -93,6 +93,8 @@ spoof_boot_state 1
 spoof_patch_props 1
 teesim_mode generation
 security_patch auto
+pif_source canary
+beta_device
 interval_sec 3600
 keybox_url
 "

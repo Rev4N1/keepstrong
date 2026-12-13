@@ -1,5 +1,12 @@
 # v0.6.8
 
+- **Beta / Canary toggle.** New Fingerprint source setting (WebUI → Configuration,
+  `pif_source`). `canary` (default) runs PlayIntegrityFork's own fetch as before.
+  `beta` fetches the newest Pixel Beta print instead: the exact fingerprint and
+  security patch are read from the first few KB of the Beta OTA zip and installed
+  through PIFork's own `migrate.sh`, keeping your spoof flags (the old file is kept
+  as `custom.pif.prop.bak`). `beta_device` picks the device: empty = random,
+  `match` = this phone, or a codename such as `tangorpro` / `grizzly`.
 - **Force a security patch.** New `security_patch` setting (WebUI → Configuration →
   Security patch). `auto` (default) keeps using the patch of PlayIntegrityFork's
   fingerprint. A date (`YYYY-MM-DD`) is used instead and written into PIFork's

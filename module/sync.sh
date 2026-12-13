@@ -3,8 +3,8 @@
 #
 # The single pipeline shared by the Action button, boot, the hourly loop and
 # the WebUI "Sync now". Order matters:
-#   0. pif action — (action/boot only) run PlayIntegrityFork's own fetch so the
-#                   fingerprint is fresh before we mirror it
+#   0. pif action — (action/boot only) run PlayIntegrityFork's own fetch (Canary)
+#                   or pif_beta.sh (pif_source=beta) so the fingerprint is fresh
 #   1. keybox     — pull a keybox from your endpoints (first that works)
 #   2. pif flags  — re-assert PlayIntegrityFork's STRONG spoof flags
 #   3. patch      — derive the attested security patch from the PIF fingerprint
@@ -37,7 +37,11 @@ ks_hma_present && st_set hma present || st_set hma absent
 # 0. Trigger PlayIntegrityFork's own fetch so Build carries a fresh fingerprint
 #    before we mirror it into TEESimulator. action/boot only (not hourly).
 if ks_on run_pif_action && [ "$_kind" != "none" ] && { [ "$MODE" = "action" ] || [ "$MODE" = "boot" ]; }; then
-  if [ -f "$_dir/action.sh" ]; then
+  if [ "$(ks_get pif_source canary)" = "beta" ]; then
+    ks_say "[1/6] PlayIntegrityFork: fetching a Pixel Beta print (pif_source=beta)..."
+    if _b=$(sh "$MODDIR/pif_beta.sh" 2>/dev/null); then ks_say "      $_b"
+    else ks_say "      Beta fetch failed, keeping the current print (see log)"; fi
+  elif [ -f "$_dir/action.sh" ]; then
     ks_say "[1/6] PlayIntegrityFork: running its action.sh (fresh fingerprint)..."
     sh "$_dir/action.sh" >/dev/null 2>&1 || true
   elif [ -f "$_dir/autopif4.sh" ]; then

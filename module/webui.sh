@@ -54,6 +54,8 @@ case "$cmd" in
     printf '"spoof_boot_state":%s,' "$(_bool "$(ks_get spoof_boot_state 0)")"
     printf '"spoof_patch_props":%s,' "$(_bool "$(ks_get spoof_patch_props 0)")"
     printf '"teesim_mode":"%s",' "$(_jesc "$(ks_get teesim_mode generation)")"
+    printf '"pif_source":"%s",' "$(_jesc "$(ks_get pif_source canary)")"
+    printf '"beta_device":"%s",' "$(_jesc "$(ks_get beta_device)")"
     printf '"security_patch":"%s",' "$(_jesc "$(ks_get security_patch auto)")"
     printf '"interval_sec":"%s",' "$(_jesc "$(ks_get interval_sec 3600)")"
     _n=0; [ -f "$KS_DIR/keybox.urls" ] && _n=$(grep -cE '^[[:space:]]*[^#[:space:]]' "$KS_DIR/keybox.urls" 2>/dev/null)
