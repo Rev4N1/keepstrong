@@ -132,6 +132,10 @@
     <div class="row" style="flex-direction:column;align-items:stretch"><div class="lbl"><b>TEESimulator mode</b></div>
       <div class="seg" id="teesimMode"><button type="button" data-mode="generation">Generation (Default)</button><button type="button" data-mode="patch">Patch</button></div>
       <div class="note" id="modeHint" style="margin-top:2px"></div></div>
+    <label class="field"><span>Security patch</span>
+      <input class="inp" id="secPatch" placeholder="auto" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <div class="note" style="margin-top:0">auto = use the patch of PlayIntegrityFork's fingerprint. A date (YYYY-MM-DD) forces that patch into both PlayIntegrityFork and TEESimulator.</div>
+    <div class="btns"><button id="savePatch">Save patch</button></div>
     <label class="field"><span>Refresh interval (seconds)</span>
       <input class="inp" id="interval" inputmode="numeric" placeholder="3600"></label>
     <div class="btns"><button id="saveInterval">Save interval</button></div>
@@ -221,6 +225,7 @@ async function refresh(){
     pill($("#pSync"),"", s.last_sync||"never");
     document.querySelectorAll("input[data-k]").forEach(c=>{c.checked=!!s[c.dataset.k];});
     $("#interval").value=s.interval_sec||"3600";
+    $("#secPatch").value=(s.security_patch&&s.security_patch!=="auto")?s.security_patch:"";
     showMode(s.teesim_mode);
   }catch(e){termWrite("ERROR: "+e.message);}
   try{const v=await exec(`${SH} version`);if(v.stdout.trim())$("#ver").textContent=v.stdout.trim()+" · orchestrator";}catch(e){}
@@ -261,6 +266,13 @@ $("#checkKb").onclick=()=>run(async()=>{
 $("#saveInterval").onclick=async()=>{
   const v=($("#interval").value||"3600").replace(/[^0-9]/g,"")||"3600";
   await exec(`${SH} set interval_sec ${v}`);toast("Interval saved");
+};
+$("#savePatch").onclick=async()=>{
+  const v=($("#secPatch").value||"").trim().replace(/[^0-9-]/g,"")||"auto";
+  const r=await exec(`${SH} patch-set ${v}`);const out=(r.stdout||"").trim();
+  if(out==="invalid"){toast("Not a valid date (YYYY-MM-DD)");refresh();return;}
+  $("#secPatch").value=out==="auto"?"":out;
+  toast(out==="auto"?"Security patch: auto (applies on next Sync)":"Security patch forced to "+out+" (applies on next Sync)");
 };
 $("#saveApps").onclick=async()=>{
   await exec(`${SH} apps-set ${b64($("#apps").value)}`);toast("Apps saved");

@@ -79,7 +79,11 @@ else
 fi
 
 # 3. security patch
-ks_say "[4/6] Security patch: matching to the PIF fingerprint..."
+if ks_forced_patch >/dev/null; then
+  ks_say "[4/6] Security patch: forced to $(ks_forced_patch) (PIFork + TEESimulator)..."
+else
+  ks_say "[4/6] Security patch: matching to the PIF fingerprint..."
+fi
 _patch=$(sh "$MODDIR/sync_patch.sh" "$MODE"); ks_say "      attested patch: ${_patch:-unknown}"
 
 # 4. teesim config (identity + patch + targets + root of trust + keybox pickup)

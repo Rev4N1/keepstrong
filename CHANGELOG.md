@@ -1,3 +1,11 @@
+# v0.6.8
+
+- **Force a security patch.** New `security_patch` setting (WebUI → Configuration →
+  Security patch). `auto` (default) keeps using the patch of PlayIntegrityFork's
+  fingerprint. A date (`YYYY-MM-DD`) is used instead and written into PIFork's
+  `custom.pif.prop` as well, so the patch Build reports and the one TEESimulator
+  attests stay equal. Invalid dates are rejected.
+
 # v0.6.7
 
 - **Fetch keybox now removed** from the WebUI; Sync fetches the keybox.

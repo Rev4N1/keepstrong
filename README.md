@@ -22,7 +22,7 @@ same minus the PIF fetch:
 0. **PIF action** — triggers PlayIntegrityFork's own `action.sh` / `autopif4.sh` so Build carries a fresh Pixel fingerprint before anything is mirrored (Action/boot only, to avoid hourly churn).
 1. **Keybox** — fetches a keybox from **your** endpoints (a list, tried in order), validates it, installs it at `/data/adb/teesim/keybox.xml`. A fresh install is seeded with the public AlwaysStrong / Specter mirrors; put your own endpoint first. Raw or base64-encoded XML both accepted. The keybox is then checked against Google's revocation list.
 2. **PIF flags** — re-asserts only the flags STRONG depends on: `spoofBuild=1`, `spoofProps=1`, and `spoofVendingFinger=1` on SDK 33+ (0 on SDK 32 and older). Every other PIFork flag is left exactly as PIFork wrote it. Its autopif can reset these, so they are re-applied after every fetch.
-3. **Security patch** — reads the patch PIFork spoofs (`ro.build.version.security_patch`, falling back to `SECURITY_PATCH`, in `custom.pif.prop`) and sets TEESimulator's patch level to it on all three partitions. No device-patch fallback, so attestation never claims a patch Build doesn't.
+3. **Security patch** — reads the patch PIFork spoofs (`ro.build.version.security_patch`, falling back to `SECURITY_PATCH`, in `custom.pif.prop`) and sets TEESimulator's patch level to it on all three partitions. No device-patch fallback, so attestation never claims a patch Build doesn't. To force a patch instead, set `security_patch` to a date (WebUI → Configuration → Security patch): it is then written into PIFork's `custom.pif.prop` too, so Build and attestation stay equal.
 4. **TEESimulator config** — mirrors the PIF-spoofed Pixel identity (brand/model/device/product/manufacturer + OS version + patch) into `/data/adb/teesim/config.json`, targets **every installed user app** (`pm list packages -3`, Xposed managers excluded) plus the Play Integrity core, sets the mode, and writes `/data/adb/teesim/overrides.json` to force a locked/Verified root of trust with a stable non-zero key+hash (so an unlocked bootloader doesn't attest a zeroed ORANGE root).
 5. **HMA-OSS** (optional) — merges a managed blacklist template into your **existing** HMA-OSS config so **every user app** is blinded to your root manager / modules / Xposed, preserving your own templates, scope and `configVersion`. The hidden apps themselves (root managers, HMA) are kept out of the scope. Skips cleanly if it can't parse the config.
 6. **Restart** — runs PlayIntegrityFork's own `killpi.sh` so DroidGuard + Play Store restart with the new identity, no reboot.
@@ -74,6 +74,7 @@ Everything lives in `/data/adb/keepstrong/`:
 | `teesim_mode` | generation | TEESimulator profile mode (`generation` or `patch`) |
 | `spoof_boot_state` | 1 | Locked/Verified boot props (PIF covers this; turn off if they fight) |
 | `spoof_patch_props` | 1 | Pin OS patch props to PIFork's patch (turn off if they fight) |
+| `security_patch` | auto | `auto` = PIFork's patch; a date (`YYYY-MM-DD`) forces that patch into PIFork and TEESimulator |
 | `interval_sec` | 3600 | Refresh interval |
 | `keybox_url` | *(empty)* | Legacy single endpoint (use the WebUI list / `keybox.urls` instead) |
 

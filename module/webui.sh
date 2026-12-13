@@ -5,6 +5,7 @@
 #   status            -> one-line JSON: presence, settings, last sync
 #   get KEY           -> raw value
 #   set KEY VALUE     -> persist a setting
+#   patch-set DATE    -> force the security patch (YYYY-MM-DD) or "auto"
 #   apps-get          -> contents of apps.list
 #   apps-set <b64>    -> replace apps.list from base64
 #   urls-get          -> keybox endpoints, one per line (file + legacy value)
@@ -53,6 +54,7 @@ case "$cmd" in
     printf '"spoof_boot_state":%s,' "$(_bool "$(ks_get spoof_boot_state 0)")"
     printf '"spoof_patch_props":%s,' "$(_bool "$(ks_get spoof_patch_props 0)")"
     printf '"teesim_mode":"%s",' "$(_jesc "$(ks_get teesim_mode generation)")"
+    printf '"security_patch":"%s",' "$(_jesc "$(ks_get security_patch auto)")"
     printf '"interval_sec":"%s",' "$(_jesc "$(ks_get interval_sec 3600)")"
     _n=0; [ -f "$KS_DIR/keybox.urls" ] && _n=$(grep -cE '^[[:space:]]*[^#[:space:]]' "$KS_DIR/keybox.urls" 2>/dev/null)
     [ -n "$(ks_get keybox_url)" ] && _n=$((_n + 1))
@@ -61,6 +63,14 @@ case "$cmd" in
     ;;
   get) ks_get "$1" "$2" ;;
   set) ks_set "$1" "$2"; echo ok ;;
+  patch-set)
+    # "auto"/empty -> follow PIFork; otherwise must be a valid YYYY-MM-DD.
+    case "$1" in
+      ''|auto|AUTO|Auto) ks_set security_patch auto; echo auto ;;
+      *) _old=$(ks_get security_patch auto); ks_set security_patch "$(printf '%s' "$1" | tr -cd '0-9-')"
+         if _p=$(ks_forced_patch); then ks_set security_patch "$_p"; echo "$_p"
+         else ks_set security_patch "$_old"; echo invalid; fi ;;
+    esac ;;
   apps-get) [ -f "$KS_DIR/apps.list" ] && cat "$KS_DIR/apps.list" || echo "" ;;
   apps-set)
     printf '%s' "$1" | base64 -d > "$KS_DIR/apps.list" 2>/dev/null || {

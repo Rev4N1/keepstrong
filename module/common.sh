@@ -92,6 +92,7 @@ restart_gms_on_sync 1
 spoof_boot_state 1
 spoof_patch_props 1
 teesim_mode generation
+security_patch auto
 interval_sec 3600
 keybox_url
 "

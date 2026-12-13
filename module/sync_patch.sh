@@ -12,6 +12,12 @@
 # No fallback to the device's own patch: if PIFork presents none, attest the
 # TEESimulator default rather than a patch Build never claimed.
 #
+# When the config forces a patch (security_patch=YYYY-MM-DD instead of auto),
+# that date is used and also written into PIFork's custom.pif.prop
+# (SECURITY_PATCH, plus ro.build.version.security_patch if present), so Build
+# and attestation still agree. PIFork's own fetch rewrites that file, which is
+# why this runs after it on every pass.
+#
 # Usage: sync_patch.sh [boot]
 
 MODDIR=${0%/*}
@@ -20,7 +26,20 @@ MODDIR=${0%/*}
 ks_init
 MODE="${1:-}"
 
-DOT=$(ks_pif_patch) || DOT=""
+if DOT=$(ks_forced_patch); then
+  _src=$(ks_pif_src) && {
+    _bb=$(ks_busybox); SED_I="sed -i"; [ -n "$_bb" ] && SED_I="$_bb sed -i"
+    if grep -q '^SECURITY_PATCH=' "$_src"; then $SED_I "s|^SECURITY_PATCH=.*|SECURITY_PATCH=$DOT|" "$_src"
+    else printf 'SECURITY_PATCH=%s\n' "$DOT" >> "$_src"; fi
+    grep -q '^ro\.build\.version\.security_patch=' "$_src" && \
+      $SED_I "s|^ro\.build\.version\.security_patch=.*|ro.build.version.security_patch=$DOT|" "$_src"
+    ks_log "sync_patch: forced patch $DOT written to PIFork's custom.pif.prop"
+    unset _bb SED_I
+  }
+  unset _src
+else
+  DOT=$(ks_pif_patch) || DOT=""
+fi
 if [ -z "$DOT" ]; then
   ks_log "sync_patch: PIFork carries no usable security patch, skipping"
   exit 1

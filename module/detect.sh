@@ -62,6 +62,24 @@ ks_pif_patch() {
   unset _f _p _d
 }
 
+# ks_forced_patch -> the security patch the user forces (config security_patch,
+# YYYY-MM-DD or YYYYMMDD), as YYYY-MM-DD, or nothing (rc 1) when it is "auto",
+# empty or not a valid date.
+ks_forced_patch() {
+  _v=$(ks_get security_patch auto | tr -d ' "\r')
+  _d=$(printf '%s' "$_v" | tr -d '-')
+  case "$_d" in
+    20[0-9][0-9]0[1-9][0-3][0-9]|20[0-9][0-9]1[0-2][0-3][0-9]) : ;;
+    *) unset _v _d; return 1 ;;
+  esac
+  [ "$(printf '%s' "$_d" | cut -c7-8)" -ge 1 ] 2>/dev/null && [ "$(printf '%s' "$_d" | cut -c7-8)" -le 31 ] || { unset _v _d; return 1; }
+  printf '%s-%s-%s' "$(printf '%s' "$_d" | cut -c1-4)" "$(printf '%s' "$_d" | cut -c5-6)" "$(printf '%s' "$_d" | cut -c7-8)"
+  unset _v _d
+}
+
+# ks_patch -> the patch to attest: the forced one if set, else PIFork's.
+ks_patch() { ks_forced_patch || ks_pif_patch; }
+
 ks_teesim_present() { [ -f "$MODULES_BASE/teesim/module.prop" ] || [ -f "${MODULES_BASE}_update/teesim/module.prop" ]; }
 
 # HMA-OSS (org.frknkrc44.hma_oss) keeps its config as a single compact-JSON file
