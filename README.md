@@ -84,6 +84,13 @@ Endpoints live in `keybox.urls` (one per line, tried in order); extra target
 apps in `apps.list`; extra HMA hide packages in `hma_hide.list`. All editable
 from the WebUI.
 
+> **System updates failing at 0%?** `spoof_patch_props` raises the phone's
+> security patch props to PIFork's patch. When that is newer than the ROM's own
+> patch, the system updater sees the OTA as a security patch downgrade and
+> refuses it (LineageOS logs `kPayloadTimestampError`). To update, turn
+> `spoof_patch_props` off, reboot, install the OTA, then turn it back on. It is
+> needed for integrity, so don't leave it off.
+
 ## Footprint — what it touches
 
 KeepStrong is glue, not another spoofer. By default it:
