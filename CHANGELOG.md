@@ -7,6 +7,9 @@
   and Tricky Store ship is valid and never revoked, but never gives STRONG.
   Sync and the WebUI now flag it ("AOSP test key"), and an endpoint serving it is
   skipped. (From Specter.)
+- **TEESimulator's config is only rewritten when it changes.** Every write made
+  its daemon reload, even when nothing was different; a new keybox still
+  triggers the write, since that's how TEESimulator picks it up. (From AlwaysStrong.)
 
 # v0.6.8
 

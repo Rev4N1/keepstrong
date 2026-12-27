@@ -99,8 +99,13 @@ fi
   [ -n "$_vbk" ] && printf ',\n  "verifiedBootKey": "%s"' "$_vbk"
   [ -n "$_vbh" ] && printf ',\n  "verifiedBootHash": "%s"' "$_vbh"
   printf '\n}\n'
-} > "$TEESIM_OVERRIDES.tmp" 2>/dev/null && mv -f "$TEESIM_OVERRIDES.tmp" "$TEESIM_OVERRIDES" 2>/dev/null
-chmod 0600 "$TEESIM_OVERRIDES" 2>/dev/null
+} > "$TEESIM_OVERRIDES.tmp" 2>/dev/null
+if [ -f "$TEESIM_OVERRIDES" ] && cmp -s "$TEESIM_OVERRIDES.tmp" "$TEESIM_OVERRIDES"; then
+  rm -f "$TEESIM_OVERRIDES.tmp"
+else
+  mv -f "$TEESIM_OVERRIDES.tmp" "$TEESIM_OVERRIDES" 2>/dev/null
+  chmod 0600 "$TEESIM_OVERRIDES" 2>/dev/null
+fi
 
 # --- config.json -----------------------------------------------------------
 cat > "$TEESIM_CONFIG.tmp" <<EOF
@@ -128,6 +133,15 @@ $_apps
   }
 }
 EOF
-mv -f "$TEESIM_CONFIG.tmp" "$TEESIM_CONFIG" 2>/dev/null
-chmod 0600 "$TEESIM_CONFIG" 2>/dev/null
-ks_log "teesim_config: wrote config.json (model='${_model:-?}' patch='$_sys' apps) + overrides.json"
+# Rewrite only on a change (from AlwaysStrong): every write makes the daemon
+# reload. A keybox newer than config.json still forces the write, because a
+# config write is how TEESimulator picks up a new keybox.
+if [ -f "$TEESIM_CONFIG" ] && cmp -s "$TEESIM_CONFIG.tmp" "$TEESIM_CONFIG" && \
+   ! { [ -f "$TEESIM_KEYBOX" ] && [ "$TEESIM_KEYBOX" -nt "$TEESIM_CONFIG" ]; }; then
+  rm -f "$TEESIM_CONFIG.tmp"
+  ks_log "teesim_config: config.json unchanged (model='${_model:-?}' patch='$_sys')"
+else
+  mv -f "$TEESIM_CONFIG.tmp" "$TEESIM_CONFIG" 2>/dev/null
+  chmod 0600 "$TEESIM_CONFIG" 2>/dev/null
+  ks_log "teesim_config: wrote config.json (model='${_model:-?}' patch='$_sys' apps) + overrides.json"
+fi
