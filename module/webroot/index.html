@@ -226,7 +226,7 @@ async function refresh(){
     pill($("#pHma"), s.hma?(s.hma_config?"ok":"warn"):"warn", s.hma?(s.hma_config?"config found":"open it once"):"—");
     pill($("#pKb"), s.keybox?"ok":"warn", s.keybox?"present":"none");
     const rev=s.keybox_revoked;
-    pill($("#pRev"), rev==="true"?"err":(rev==="false"?"ok":"warn"), rev==="true"?"REVOKED":(rev==="false"?"not revoked":"unknown"));
+    pill($("#pRev"), rev==="true"||rev==="aosp"?"err":(rev==="false"?"ok":"warn"), rev==="true"?"REVOKED":(rev==="aosp"?"AOSP test key":(rev==="false"?"not revoked":"unknown")));
     if(s.keybox_serial) $("#kbSerial").textContent="serial "+s.keybox_serial;
     pill($("#pSync"),"", s.last_sync||"never");
     document.querySelectorAll("input[data-k]").forEach(c=>{c.checked=!!s[c.dataset.k];});

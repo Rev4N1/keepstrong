@@ -59,6 +59,19 @@ _decode_valid() {
   return 1
 }
 
+# A download cut off partway still starts like a keybox, so the check above
+# passes; only a complete one ends with the closing tag. Also refuse the public
+# AOSP test keybox, which never gives STRONG. (From AlwaysStrong / Specter.)
+_complete_usable() {
+  if ! tail -c 512 "$TMP/keybox.xml" 2>/dev/null | grep -q '</AndroidAttestation>'; then
+    ks_log "keybox_fetch: incomplete keybox, no closing tag ($URL)"; return 1
+  fi
+  if ks_keybox_is_aosp "$TMP/keybox.xml"; then
+    ks_log "keybox_fetch: endpoint served the AOSP test keybox, skipped ($URL)"; return 1
+  fi
+  return 0
+}
+
 printf '%s\n' "$URLS" | while IFS= read -r URL; do
   [ -n "$URL" ] || continue
   if ! ks_fetch "$TMP/raw" "$URL"; then
@@ -67,6 +80,7 @@ printf '%s\n' "$URLS" | while IFS= read -r URL; do
   if ! _decode_valid; then
     ks_log "keybox_fetch: not a keybox ($URL)"; continue
   fi
+  _complete_usable || continue
   NEW=$($SHA < "$TMP/keybox.xml" 2>/dev/null | awk '{print tolower($1)}')
   OLD=""; [ -s "$TEESIM_KEYBOX" ] && OLD=$($SHA < "$TEESIM_KEYBOX" 2>/dev/null | awk '{print tolower($1)}')
   if [ -n "$OLD" ] && [ "$OLD" = "$NEW" ]; then

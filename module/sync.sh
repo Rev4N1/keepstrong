@@ -68,6 +68,7 @@ if [ -s "$TEESIM_KEYBOX" ]; then
   _rev=$(sh "$MODDIR/keybox_check.sh")
   case "$_rev" in
     OK) ks_say "      keybox revocation: OK (not revoked)";;
+    AOSP) ks_say "      !! AOSP TEST KEYBOX (TEESimulator's placeholder) — this will NOT pass STRONG, add a real keybox endpoint";;
     REVOKED:*) ks_say "      !! KEYBOX REVOKED (${_rev#REVOKED:}) — get a fresh keybox, this will NOT pass STRONG";;
     *) ks_say "      keybox revocation: ${_rev#UNKNOWN:} (could not check)";;
   esac

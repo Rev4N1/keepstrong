@@ -10,7 +10,7 @@
 # awk (busybox-safe, no openssl needed). Method mirrors Specter (GPL-3.0).
 #
 # Usage: keybox_check.sh [keybox.xml]   (default /data/adb/teesim/keybox.xml)
-# Prints one of: OK | REVOKED:<reason> | UNKNOWN:<why>. Sets state keys
+# Prints one of: OK | REVOKED:<reason> | AOSP | UNKNOWN:<why>. Sets state keys
 # keybox_revoked / keybox_serial / keybox_checked for the WebUI.
 
 MODDIR=${0%/*}
@@ -23,6 +23,15 @@ CACHE="$KS_DIR/.revocation.json"
 CACHE_TTL=21600   # 6h
 
 [ -s "$KB" ] || { echo "UNKNOWN:no keybox"; ks_log "keybox_check: no keybox at $KB"; exit 2; }
+
+# The AOSP test keybox is never on the revocation list but never gives STRONG
+if ks_keybox_is_aosp "$KB"; then
+  st_set keybox_revoked aosp
+  st_set keybox_checked "$(date '+%Y-%m-%d %H:%M' 2>/dev/null)"
+  echo "AOSP"
+  ks_log "keybox_check: this is the AOSP test keybox (public key), it will NOT pass STRONG; add a real keybox endpoint"
+  exit 1
+fi
 
 # --- extract the leaf certificate serial (hex) -----------------------------
 _b64=$(sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p; /-----END CERTIFICATE-----/q' "$KB" \

@@ -1,3 +1,13 @@
+# v0.6.9
+
+- **Cut-off keybox downloads are rejected.** A download that stopped partway
+  still started like a keybox and could replace a working one; a keybox must now
+  end with its closing tag. (From AlwaysStrong.)
+- **AOSP test keybox detected.** The public placeholder keybox that TEESimulator
+  and Tricky Store ship is valid and never revoked, but never gives STRONG.
+  Sync and the WebUI now flag it ("AOSP test key"), and an endpoint serving it is
+  skipped. (From Specter.)
+
 # v0.6.8
 
 - **Beta / Canary toggle.** New Fingerprint source setting (WebUI → Configuration,

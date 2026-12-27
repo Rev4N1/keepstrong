@@ -165,6 +165,14 @@ ks_check_network() {
   return 1
 }
 # ks_fetch OUTFILE URL — first downloader that returns bytes wins.
+# True when FILE is the AOSP software-attestation test keybox that TEESimulator
+# (and Tricky Store) ship as a placeholder: valid and never revoked, but its key
+# is public, so it never gives STRONG. Matched on its fixed private key with
+# whitespace stripped. (From Specter, GPL-3.0.)
+ks_keybox_is_aosp() {
+  [ -f "$1" ] && tr -d '[:space:]' < "$1" 2>/dev/null | grep -qF 'MHcCAQEEICHghkMqFRmEWc82OlD8FMnarfk19SfC39ceTW28QuVEoAoGCCqGSM49'
+}
+
 ks_fetch() {
   _o="$1"; _u="$2"; rm -f "$_o" 2>/dev/null
   _bb=$(ks_busybox)
