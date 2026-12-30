@@ -68,9 +68,10 @@ function arr_from_file(path,   line,out,first){
 
 # Does a compact JSON array substring already contain "val" as a string element?
 function arr_has(arrstr,val){ return index(arrstr, "\"" val "\"") > 0 }
-# Insert "val" at the front of a compact JSON array substring.
-function arr_prepend(arrstr,val){
-  if(arrstr=="[]" || arrstr=="[ ]") return "[\"" val "\"]"
+# Insert "val" at the front of a JSON array substring (handles empty/spaced arrays).
+function arr_prepend(arrstr,val,   tmp){
+  tmp=arrstr; gsub(/[ \t\r\n]/,"",tmp)
+  if(tmp=="[]") return "[\"" val "\"]"
   return "[\"" val "\"," substr(arrstr,2)
 }
 
@@ -78,7 +79,7 @@ BEGIN{
   if(tname=="") tname="KeepStrong"
 
   # Read the whole config into S.
-  S=""; while((getline line < cfg) > 0) S=S line
+  S=""; while((getline line < cfg) > 0) S=S "\n" line
   close(cfg)
   if(S=="") fail("empty config")
 
@@ -116,15 +117,22 @@ BEGIN{
     body=sv[k]; istarget=0
     for(j=1;j<=nt;j++) if(targets[j]==sk[k]) istarget=1
     if(istarget){
-      an=parse_obj(body, ak, av); found=0; rebuilt="{"; f2=1
+      an=parse_obj(body, ak, av); iswl=0
       for(x=1;x<=an;x++){
-        val=av[x]
-        if(ak[x]=="applyTemplates"){ found=1; if(!arr_has(val,tname)) val=arr_prepend(val,tname) }
-        if(!f2) rebuilt=rebuilt","; rebuilt=rebuilt "\"" ak[x] "\":" val; f2=0
+        if(ak[x]=="useWhitelist"){ tmpw=av[x]; gsub(/[ \t\r\n]/,"",tmpw); if(tmpw=="true") iswl=1 }
       }
-      if(!found){ if(!f2) rebuilt=rebuilt","; rebuilt=rebuilt "\"applyTemplates\":[\"" tname "\"]" }
-      rebuilt=rebuilt "}"
-      existing[sk[k]]=rebuilt
+      # Never attach a blacklist template to a user-configured whitelist app.
+      if(!iswl){
+        found=0; rebuilt="{"; f2=1
+        for(x=1;x<=an;x++){
+          val=av[x]
+          if(ak[x]=="applyTemplates"){ found=1; if(!arr_has(val,tname)) val=arr_prepend(val,tname) }
+          if(!f2) rebuilt=rebuilt","; rebuilt=rebuilt "\"" ak[x] "\":" val; f2=0
+        }
+        if(!found){ if(!f2) rebuilt=rebuilt","; rebuilt=rebuilt "\"applyTemplates\":[\"" tname "\"]" }
+        rebuilt=rebuilt "}"
+        existing[sk[k]]=rebuilt
+      }
     }
   }
   # add missing targets with a default AppConfig applying our template

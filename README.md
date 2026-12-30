@@ -19,8 +19,8 @@ for people who prefer to install and update each piece themselves.
 On the Action button (and boot), it runs the full pipeline; hourly it runs the
 same minus the PIF fetch:
 
-0. **PIF action** — triggers PlayIntegrityFork's own `action.sh` / `autopif4.sh` (Pixel Canary print), or with `pif_source=beta` fetches the newest Pixel Beta print itself (exact fingerprint + patch read from the start of the Beta OTA zip, installed through PIFork's `migrate.sh`, your spoof flags kept), so Build carries a fresh fingerprint before anything is mirrored (Action/boot only, to avoid hourly churn).
-1. **Keybox** — fetches a keybox from **your** endpoints (a list, tried in order), validates it, installs it at `/data/adb/teesim/keybox.xml`. A fresh install is seeded with the public AlwaysStrong / Specter mirrors; put your own endpoint first. Raw or base64-encoded XML both accepted. The keybox is then checked against Google's revocation list.
+0. **PIF action** — runs PlayIntegrityFork's `autopif4.sh` directly (Pixel Canary print; falls back to `action.sh`), or with `pif_source=beta` fetches the newest Pixel Beta print itself (exact fingerprint + patch read from the start of the Beta OTA zip, installed through PIFork's `migrate.sh`, your spoof flags kept), so Build carries a fresh fingerprint before anything is mirrored (Action/boot only, to avoid hourly churn).
+1. **Keybox** — fetches a keybox from **your** endpoints (a list, tried in order), validates it (complete XML, non-AOSP, cert validity dates, and Google's revocation list — skipping dead endpoints so fallbacks are tried), and installs it at `/data/adb/teesim/keybox.xml`. A fresh install is seeded with the public AlwaysStrong / Specter mirrors; put your own endpoint first. Raw or base64-encoded XML both accepted.
 2. **PIF flags** — re-asserts only the flags STRONG depends on: `spoofBuild=1`, `spoofProps=1`, and `spoofVendingFinger=1` on SDK 33+ (0 on SDK 32 and older). Every other PIFork flag is left exactly as PIFork wrote it. Its autopif can reset these, so they are re-applied after every fetch.
 3. **Security patch** — reads the patch PIFork spoofs (`ro.build.version.security_patch`, falling back to `SECURITY_PATCH`, in `custom.pif.prop`) and sets TEESimulator's patch level to it on all three partitions. No device-patch fallback, so attestation never claims a patch Build doesn't. To force a patch instead, set `security_patch` to a date (WebUI → Configuration → Security patch): it is then written into PIFork's `custom.pif.prop` too, so Build and attestation stay equal.
 4. **TEESimulator config** — mirrors the PIF-spoofed Pixel identity (brand/model/device/product/manufacturer + OS version + patch) into `/data/adb/teesim/config.json`, targets **every installed user app** (`pm list packages -3`, Xposed managers excluded) plus the Play Integrity core, sets the mode, and writes `/data/adb/teesim/overrides.json` to force a locked/Verified root of trust with a stable non-zero key+hash (so an unlocked bootloader doesn't attest a zeroed ORANGE root).
@@ -103,8 +103,9 @@ KeepStrong is glue, not another spoofer. By default it:
   `/data/adb/teesim/{config.json,overrides.json,keybox.xml}` (TEESimulator's own
   data dir, the whole point), re-asserts Fork's STRONG flag set (see step 2)
   that its autopif keeps resetting, and — if `manage_hma` is on — **merges** a
-  template into HMA-OSS's `config.json`, preserving everything else and backing
-  it up first (`config.json.keepstrong.bak`). If the merge can't parse the
+  template into HMA-OSS's `config.json`, preserving everything else, keeping its
+  `system:system` ownership intact, and backing it up first to
+  `/data/adb/keepstrong/hma_config.bak`. If the merge can't parse the
   config it leaves it untouched. Turn `manage_hma` off to never touch HMA.
 - **Runs one lightweight background loop** (a sleeping shell that re-syncs on
   `interval_sec`). No native daemons, no watchers, no bundled binaries.

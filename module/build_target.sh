@@ -44,6 +44,6 @@ XPOSED_EXCLUDE="org.lsposed.manager|io.github.lsposed.manager|org.meowcat.edxpos
     done < "$KS_DIR/apps.list"
   fi
 } | tr -d ' \t\r' \
-  | grep -E '^(uid:[0-9]+|[A-Za-z0-9_.]+)$' \
-  | grep -Ev "^($XPOSED_EXCLUDE)$" \
+  | grep -E '^(uid:[0-9]+|[A-Za-z0-9_.]+(@[0-9]+)?)$' \
+  | grep -Ev "^($XPOSED_EXCLUDE)(@[0-9]+)?$" \
   | awk '!seen[$0]++'

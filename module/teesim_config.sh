@@ -31,9 +31,9 @@ mkdir -p "$TEESIM_DIR" 2>/dev/null
 
 # --- device identity from the active PIF fingerprint -----------------------
 _pif=$(ks_pif_src) || _pif=""
-# Quotes, backslashes and control characters are dropped so a value can never
-# break the JSON written below.
-_pget() { [ -n "$_pif" ] && sed -n "s/^$1=//p" "$_pif" | head -1 | sed 's/["\\]//g; s/[[:cntrl:]]//g'; }
+# Quotes, backslashes, inline comments and control characters are dropped so a
+# value can never break the JSON written below.
+_pget() { [ -n "$_pif" ] && sed -n "s/^$1=//p" "$_pif" | head -1 | sed 's/[[:space:]]*#.*$//; s/["\\]//g; s/[[:cntrl:]]//g; s/^[[:space:]]*//; s/[[:space:]]*$//'; }
 _fp=$(_pget FINGERPRINT)
 _brand=$(_pget BRAND);   [ -z "$_brand" ] && [ -n "$_fp" ] && _brand=$(printf '%s' "$_fp" | cut -d/ -f1)
 _manu=$(_pget MANUFACTURER)
@@ -83,15 +83,16 @@ if [ -z "$_vbk" ] && _have_resetprop; then
 fi
 if [ -z "$_vbk" ]; then
   _seed="$_fp"; [ -n "$_seed" ] || _seed="${_model}${_device}"; [ -n "$_seed" ] || _seed="keepstrong-teesim"
-  _vbk=$(printf 'KeepStrong-vbk:%s' "$_seed" | sha256sum 2>/dev/null | cut -c1-64)
+  _vbk=$(printf 'KeepStrong-vbk:%s' "$_seed" | ks_sha256 | cut -c1-64)
   _vbk=$(_clean "$_vbk"); _hex64 "$_vbk" || _vbk=""
 fi
 [ -n "$_vbk" ] && st_set teesim_vbk "$_vbk"
-if [ -n "$_vbk" ] && _have_resetprop; then
+if [ -n "$_vbk" ] && ks_on spoof_boot_state && _have_resetprop; then
   [ "$(_clean "$(resetprop ro.boot.vbmeta.public_key_digest 2>/dev/null)")" = "$_vbk" ] ||
     resetprop -n ro.boot.vbmeta.public_key_digest "$_vbk" 2>/dev/null
 fi
 
+_changed=0
 {
   printf '{\n'
   printf '  "deviceLocked": true,\n'
@@ -105,6 +106,7 @@ if [ -f "$TEESIM_OVERRIDES" ] && cmp -s "$TEESIM_OVERRIDES.tmp" "$TEESIM_OVERRID
 else
   mv -f "$TEESIM_OVERRIDES.tmp" "$TEESIM_OVERRIDES" 2>/dev/null
   chmod 0600 "$TEESIM_OVERRIDES" 2>/dev/null
+  _changed=1
 fi
 
 # --- config.json -----------------------------------------------------------
@@ -143,5 +145,7 @@ if [ -f "$TEESIM_CONFIG" ] && cmp -s "$TEESIM_CONFIG.tmp" "$TEESIM_CONFIG" && \
 else
   mv -f "$TEESIM_CONFIG.tmp" "$TEESIM_CONFIG" 2>/dev/null
   chmod 0600 "$TEESIM_CONFIG" 2>/dev/null
+  _changed=1
   ks_log "teesim_config: wrote config.json (model='${_model:-?}' patch='$_sys' apps) + overrides.json"
 fi
+if [ "$_changed" = "1" ]; then printf 'written\n'; else printf 'unchanged\n'; fi

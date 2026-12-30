@@ -21,10 +21,7 @@ ks_on manage_hma || { ks_log "hma_sync: manage_hma off, skipping"; exit 0; }
 ks_hma_present || { ks_log "hma_sync: HMA-OSS not installed, skipping"; exit 0; }
 CFG=$(ks_hma_config) || { ks_log "hma_sync: no HMA config yet — open the HMA app once (or reboot), then re-run"; exit 1; }
 
-_bb=$(ks_busybox)
-command -v awk >/dev/null 2>&1 && AWK="awk" || AWK=""
-[ -z "$AWK" ] && [ -n "$_bb" ] && AWK="$_bb awk"
-[ -n "$AWK" ] || { ks_log "hma_sync: no awk available, skipping"; exit 1; }
+AWK=$(ks_awk) || { ks_log "hma_sync: no awk available, skipping"; exit 1; }
 
 TMP=$(mktemp -d 2>/dev/null || { mkdir -p "$KS_DIR/.hma.$$"; echo "$KS_DIR/.hma.$$"; })
 trap 'rm -rf "$TMP"' EXIT INT TERM
@@ -39,28 +36,33 @@ io.github.vvb2060.magisk
 me.weishu.kernelsu
 com.rifsxd.ksunext
 com.sukisu.ultra
+com.shirkneko.sukisu.ultra
 me.bmax.apatch
 me.garfieldhan.apatch
 # Xposed / LSPosed managers
 org.lsposed.manager
+io.github.lsposed.manager
+org.meowcat.edxposed.manager
 de.robv.android.xposed.installer
+top.canyie.dreamland.manager
+me.weishu.exp
 # HMA-OSS itself
 org.frknkrc44.hma_oss
 icu.nullptr.hidemyapplist
 EOF
 if [ -f "$KS_DIR/hma_hide.list" ]; then
   while IFS= read -r _l || [ -n "$_l" ]; do
-    _l=$(printf '%s' "$_l" | tr -d ' \t\r'); case "$_l" in ''|'#'*) continue ;; esac
+    _l=$(printf '%s' "$_l" | tr -d ' \t\r')
+    case "$_l" in ''|'#'*) continue ;; esac
+    printf '%s\n' "$_l" | grep -qE '^[A-Za-z0-9_.]+$' || continue
     grep -qxF "$_l" "$TMP/hide" 2>/dev/null || printf '%s\n' "$_l" >> "$TMP/hide"
   done < "$KS_DIR/hma_hide.list"
 fi
 
-# Targets: the apps to blind (packages only — HMA scope keys are package names,
-# so drop the uid: entries build_target adds for TEESimulator).
-# The hidden apps themselves (root managers, HMA) are left out of the scope so
-# they are never blinded to each other.
+# Targets: the apps to blind (bare package names only — HMA scope keys do not
+# take uid: or @user tokens). The hidden apps themselves are kept out of scope.
 grep -vE '^(#|$)' "$TMP/hide" > "$TMP/hidepk"
-sh "$MODDIR/build_target.sh" 2>/dev/null | grep -vE '^uid:' | grep -E '\.' | grep -vxF -f "$TMP/hidepk" > "$TMP/tgt"
+sh "$MODDIR/build_target.sh" 2>/dev/null | grep -vE '^uid:' | sed 's/@[0-9]*$//' | grep -E '\.' | $AWK '!seen[$0]++' | grep -vxF -f "$TMP/hidepk" > "$TMP/tgt"
 [ -s "$TMP/tgt" ] || { ks_log "hma_sync: no targets, skipping"; exit 0; }
 
 # Merge (brace-aware; prints nothing + rc 2 on any parse problem).
@@ -77,10 +79,14 @@ if cmp -s "$TMP/merged" "$CFG" 2>/dev/null; then
   exit 0
 fi
 
-# Back up once, then content-replace in place (preserves owner + mode + inode,
-# which matters because HMA owns this file under its service uid).
-[ -f "$CFG.keepstrong.bak" ] || cp -f "$CFG" "$CFG.keepstrong.bak" 2>/dev/null
+# Back up once inside KeepStrong's own dir (keeping HMA's dir free of root-owned
+# files — HMA-OSS #158), then content-replace in place to preserve the inode for
+# HMA's FileObserver, and ensure system:system (uid 1000) ownership + mode 600.
+[ -f "$KS_DIR/hma_config.bak" ] || cp -f "$CFG" "$KS_DIR/hma_config.bak" 2>/dev/null
 if cat "$TMP/merged" > "$CFG" 2>/dev/null; then
+  chown 1000:1000 "$CFG" 2>/dev/null || chown system:system "$CFG" 2>/dev/null || true
+  chmod 600 "$CFG" 2>/dev/null || true
+  command -v restorecon >/dev/null 2>&1 && restorecon "$CFG" 2>/dev/null || true
   ks_log "hma_sync: HMA config updated ($(grep -c . "$TMP/tgt") targets hidden)"
   exit 0
 fi
