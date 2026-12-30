@@ -1,3 +1,33 @@
+# v0.7.0
+
+- **Keybox certificate validity & dead-mirror skipping.** `keybox_check.sh` now
+  parses X.509 `notBefore`/`notAfter` dates across the chain (ignoring expired
+  self-signed root anchors) and handles minified single-line XML keyboxes.
+  `keybox_fetch.sh` probes each endpoint and skips expired, revoked, or AOSP
+  keyboxes so fallback endpoints are tried instead of overwriting a working
+  keybox. (Method adapted from Specter.)
+- **Direct PlayIntegrityFork `autopif4.sh` invocation.** Calls `autopif4.sh`
+  directly (honoring `skipmatchdevice`) instead of `action.sh`, which now opens
+  a WebUI without fetching on Magisk and sleeps 20s on APatch.
+- **WebUI synced with PlayIntegrityFork.** Added `/internal/insets.css` 4-edge
+  safe-area insets for KernelSU/WebUI X, Monet dynamic colors with a tri-state
+  Auto / Light / Dark theme toggle, flexbox fullscreen Output, and the Output
+  header expand fix. Fixed `#checkKb` and status pills for `AOSP` and expired
+  keyboxes, clamped refresh interval to the 300s floor, and made list saves
+  atomic.
+- **HMA-OSS ownership & whitelist safety.** Moves the config backup out of
+  HMA-OSS's directory to `/data/adb/keepstrong/hma_config.bak` and ensures
+  `system:system` (`1000:1000`) ownership + `0600` mode + `restorecon` after
+  in-place writes (HMA-OSS #158). Preserves user-configured whitelist apps,
+  handles spaced empty arrays, and accepts TEESimulator `package@user` targets.
+- **Reliability & bug fixes.** Atomic metacharacter-safe `ks_set`/`st_set`,
+  hard wall-clock `timeout` caps on downloads (from AlwaysStrong), atomic
+  `mkdir` sync lock to serialize overlapping boot/hourly/Action runs, single
+  TEESimulator config write per sync, active A/B slot `vbmeta` hashing,
+  respecting `spoof_boot_state=0` for `ro.boot.vbmeta.*` props, live
+  `spoof_patch_props` updates on Action, `pif_beta.sh` scratch cleanup + Pixel
+  11 codenames, and auto-chmod of all module scripts in `customize.sh`.
+
 # v0.6.9
 
 - **Cut-off keybox downloads are rejected.** A download that stopped partway
