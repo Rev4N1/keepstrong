@@ -1,24 +1,59 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" type="text/css" href="/internal/insets.css">
+<link rel="stylesheet" type="text/css" href="/internal/colors.css">
 <title>KeepStrong</title>
 <style>
   :root{
-    --bg:#000; --surface:#111114; --surface2:#1a1a20; --line:#26262e;
-    --text:#eaeaef; --muted:#9a9aa6; --accent:#39d98a; --accent-soft:#7ce9b6;
-    --ok:#39d98a; --warn:#ffcc66; --err:#ff6b6b; --r:16px;
+    --top-inset:var(--window-inset-top,var(--safe-area-inset-top,env(safe-area-inset-top,0px)));
+    --bottom-inset:var(--window-inset-bottom,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));
+    --left-inset:var(--window-inset-left,var(--safe-area-inset-left,env(safe-area-inset-left,0px)));
+    --right-inset:var(--window-inset-right,var(--safe-area-inset-right,env(safe-area-inset-right,0px)));
+
+    /* Monet Material 3 tokens with dark KeepStrong fallbacks */
+    --bg:var(--background,var(--md-sys-color-background,#000));
+    --ui-surface:var(--surfaceContainer,var(--surfaceContainerLow,var(--md-sys-color-surface-container,#111114)));
+    --surface2:var(--surfaceContainerHigh,var(--surfaceVariant,var(--md-sys-color-surface-container-high,#1a1a20)));
+    --line:var(--outlineVariant,var(--md-sys-color-outline-variant,#26262e));
+    --text:var(--onSurface,var(--onBackground,var(--md-sys-color-on-surface,#eaeaef)));
+    --muted:var(--onSurfaceVariant,var(--md-sys-color-on-surface-variant,#9a9aa6));
+    --accent:var(--primary,var(--md-sys-color-primary,#39d98a));
+    --on-accent:var(--onPrimary,var(--md-sys-color-on-primary,#03130c));
+    --accent-soft:var(--primary,var(--md-sys-color-primary,#7ce9b6));
+    --ok:#39d98a; --warn:#ffcc66; --err:var(--error,var(--md-sys-color-error,#ff6b6b)); --r:16px;
   }
   @media (prefers-color-scheme:light){
-    :root:not([data-theme="dark"]){ --bg:#f5f5f8; --surface:#fff; --surface2:#eeeef2; --line:#e3e3ea;
-      --text:#16161a; --muted:#65656f; --accent:#09a862; --accent-soft:#09a862; }
+    :root:not([data-theme]){
+      --bg:var(--background,var(--md-sys-color-background,#f5f5f8));
+      --ui-surface:var(--surfaceContainer,var(--surfaceContainerLow,var(--md-sys-color-surface-container,#fff)));
+      --surface2:var(--surfaceContainerHigh,var(--surfaceVariant,var(--md-sys-color-surface-container-high,#eeeef2)));
+      --line:var(--outlineVariant,var(--md-sys-color-outline-variant,#e3e3ea));
+      --text:var(--onSurface,var(--onBackground,var(--md-sys-color-on-surface,#16161a)));
+      --muted:var(--onSurfaceVariant,var(--md-sys-color-on-surface-variant,#65656f));
+      --accent:var(--primary,var(--md-sys-color-primary,#09a862));
+      --on-accent:var(--onPrimary,var(--md-sys-color-on-primary,#fff));
+      --accent-soft:var(--primary,var(--md-sys-color-primary,#09a862));
+      --ok:#1b8a5a; --warn:#b4690e; --err:var(--error,var(--md-sys-color-error,#c62828));
+    }
   }
-  :root[data-theme="light"]{ --bg:#f5f5f8; --surface:#fff; --surface2:#eeeef2; --line:#e3e3ea;
-    --text:#16161a; --muted:#65656f; --accent:#09a862; --accent-soft:#09a862; }
+  :root[data-theme="dark"]{
+    --bg:#000; --ui-surface:#111114; --surface2:#1a1a20; --line:#26262e;
+    --text:#eaeaef; --muted:#9a9aa6; --accent:#39d98a; --on-accent:#03130c;
+    --accent-soft:#7ce9b6; --ok:#39d98a; --warn:#ffcc66; --err:#ff6b6b;
+  }
+  :root[data-theme="light"]{
+    --bg:#f5f5f8; --ui-surface:#fff; --surface2:#eeeef2; --line:#e3e3ea;
+    --text:#16161a; --muted:#65656f; --accent:#09a862; --on-accent:#fff;
+    --accent-soft:#09a862; --ok:#1b8a5a; --warn:#b4690e; --err:#c62828;
+  }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--text);
-    padding:max(14px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+    padding:calc(var(--top-inset) + 14px) calc(var(--right-inset) + 14px) calc(var(--bottom-inset) + 28px) calc(var(--left-inset) + 14px);
+    -webkit-tap-highlight-color:transparent}
   header{display:flex;align-items:center;gap:10px;margin:4px 2px 16px}
   header img{width:30px;height:30px}
   header h1{font-size:1.15rem;margin:0;font-weight:700}
@@ -26,7 +61,7 @@
   header .spacer{flex:1}
   .ic{background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;padding:6px;border-radius:10px}
   .ic:active{background:var(--surface2)}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+  .card{background:var(--ui-surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
   .card h2{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:400}
   details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;
     font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);user-select:none}
@@ -57,7 +92,7 @@
   .btns{display:flex;gap:10px;margin-top:14px}
   .btns button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);
     color:var(--text);font-weight:600;font-size:.92rem;cursor:pointer}
-  .btns button.primary{background:var(--accent);color:#03130c;border-color:var(--accent)}
+  .btns button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
   .btns button:active{opacity:.8}
   #term{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px;margin-top:12px;
     font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.76rem;white-space:pre-wrap;
@@ -65,16 +100,20 @@
   #term .e{color:var(--err)} #term .g{color:var(--ok)} #term .w{color:var(--warn)} #term .m{color:var(--muted)}
   details[open]>summary+#term{margin-top:0}
   .out-ctrl{display:flex;align-items:center;gap:6px}
-  #termExpand{display:none;background:none;border:none;color:var(--muted);font-size:1rem;line-height:1;cursor:pointer;padding:2px 6px;margin-right:4px;border-radius:8px}
+  #termExpand{display:none;background:none;border:none;color:var(--muted);font-size:.78rem;line-height:1;cursor:pointer;padding:2px 6px;margin-right:4px;border-radius:8px}
   #termExpand:active{background:var(--surface2)}
   #secOut[open] #termExpand{display:inline-block}
-  #outCard.term-fs{position:fixed;inset:0;z-index:90;margin:0;border-radius:0;border:none;padding:max(env(safe-area-inset-top),14px) 16px max(env(safe-area-inset-bottom),16px)}
-  #outCard.term-fs #term{position:fixed;top:calc(max(env(safe-area-inset-top),14px) + 42px);left:16px;right:16px;bottom:max(env(safe-area-inset-bottom),16px);margin:0;max-height:none;overflow:auto;overscroll-behavior:contain;z-index:91}
+  #outCard.term-fs{position:fixed;inset:0;z-index:90;margin:0;border-radius:0;border:none;
+    padding:calc(var(--top-inset) + 14px) calc(var(--right-inset) + 16px) max(var(--bottom-inset),16px) calc(var(--left-inset) + 16px)}
+  #outCard.term-fs #secOut[open]{display:flex;flex-direction:column;height:100%}
+  #outCard.term-fs summary{flex:0 0 auto}
+  #outCard.term-fs #secOut[open]::details-content{flex:1;min-height:0;display:flex;flex-direction:column}
+  #outCard.term-fs #term{flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;touch-action:auto}
   #outCard.term-fs .chev{display:none}
   .seg{display:flex;background:var(--surface2);border-radius:12px;padding:4px;gap:4px}
   .seg button{flex:1;border:none;background:none;color:var(--muted);font-size:.9rem;font-weight:600;
     padding:11px;border-radius:9px;cursor:pointer;transition:.15s}
-  .seg button.on{background:var(--accent);color:#03130c}
+  .seg button.on{background:var(--accent);color:var(--on-accent)}
   .seg button:active{transform:scale(.98)}
   h3.sub{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:400;
     margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--line)}
@@ -226,8 +265,16 @@ async function refresh(){
     pill($("#pHma"), s.hma?(s.hma_config?"ok":"warn"):"warn", s.hma?(s.hma_config?"config found":"open it once"):"—");
     pill($("#pKb"), s.keybox?"ok":"warn", s.keybox?"present":"none");
     const rev=s.keybox_revoked;
-    pill($("#pRev"), rev==="true"||rev==="aosp"?"err":(rev==="false"?"ok":"warn"), rev==="true"?"REVOKED":(rev==="aosp"?"AOSP test key":(rev==="false"?"not revoked":"unknown")));
-    if(s.keybox_serial) $("#kbSerial").textContent="serial "+s.keybox_serial;
+    const revMap={
+      "true":["err","REVOKED"],
+      "aosp":["err","AOSP test key"],
+      "expired":["err","EXPIRED"],
+      "not_yet_valid":["warn","not yet valid"],
+      "false":["ok","not revoked"]
+    };
+    const rm=revMap[rev]||["warn","unknown"];
+    pill($("#pRev"), rm[0], rm[1]);
+    $("#kbSerial").textContent=s.keybox_serial?("serial "+s.keybox_serial):"Google attestation status";
     pill($("#pSync"),"", s.last_sync||"never");
     document.querySelectorAll("input[data-k]").forEach(c=>{c.checked=!!s[c.dataset.k];});
     $("#interval").value=s.interval_sec||"3600";
@@ -250,8 +297,10 @@ const MIRRORS=[
 
 document.querySelectorAll("input[data-k]").forEach(c=>{
   c.addEventListener("change",async()=>{
-    await exec(`${SH} set ${c.dataset.k} ${c.checked?1:0}`);
-    toast(c.dataset.k+": "+(c.checked?"on":"off"));
+    try{
+      await exec(`${SH} set ${c.dataset.k} ${c.checked?1:0}`);
+      toast(c.dataset.k+": "+(c.checked?"on":"off"));
+    }catch(e){c.checked=!c.checked;toast("Could not save "+c.dataset.k);}
   });
 });
 $("#saveUrls").onclick=async()=>{
@@ -265,15 +314,25 @@ $("#addMirrors").onclick=()=>{
   toast("Mirrors added — review order, then Save");
 };
 $("#checkKb").onclick=()=>run(async()=>{
-  termWrite("Checking keybox against Google's revocation list...");
+  termWrite("Checking keybox health (validity + Google revocation list)...");
   const r=await exec(`${SH} check-kb`);
   const out=(r.stdout||"").trim();
-  termWrite(out==="OK"?"Keybox OK — not on the revocation list.":(/^REVOKED/.test(out)?"KEYBOX REVOKED: "+out.replace("REVOKED:","")+" — fetch a fresh keybox.":"Could not check: "+out.replace("UNKNOWN:","")));
+  let msg;
+  if(out==="OK") msg="Keybox OK — valid and not on the revocation list.";
+  else if(out==="AOSP") msg="!! AOSP TEST KEYBOX (placeholder) — will NOT pass STRONG, add a real keybox endpoint.";
+  else if(out==="EXPIRED") msg="!! KEYBOX EXPIRED — fetch a fresh keybox.";
+  else if(out==="NOT_YET_VALID") msg="!! KEYBOX NOT YET VALID — check your device clock or keybox.";
+  else if(/^REVOKED/.test(out)) msg="!! KEYBOX REVOKED ("+out.replace("REVOKED:","")+") — fetch a fresh keybox.";
+  else msg="Could not check: "+out.replace("UNKNOWN:","");
+  termWrite(msg);
   refresh();
 });
 $("#saveInterval").onclick=async()=>{
-  const v=($("#interval").value||"3600").replace(/[^0-9]/g,"")||"3600";
-  await exec(`${SH} set interval_sec ${v}`);toast("Interval saved");
+  const raw=parseInt(($("#interval").value||"3600").replace(/[^0-9]/g,""),10)||3600;
+  const v=Math.max(300,raw);
+  $("#interval").value=String(v);
+  await exec(`${SH} set interval_sec ${v}`);
+  toast(raw<300?"Minimum interval is 300s — saved 300":"Interval saved");
 };
 $("#savePatch").onclick=async()=>{
   const v=($("#secPatch").value||"").trim().replace(/[^0-9-]/g,"")||"auto";
@@ -344,16 +403,21 @@ $("#secOut").addEventListener("toggle",async()=>{
     if(termFresh)termWrite(r.stdout.replace(/\s+$/,"")||r.stderr||"(log empty)");
   }catch(e){if(termFresh)termWrite("ERROR: "+(e&&e.message||e));}
 });
+// Tri-state theme toggle (auto/Monet -> light -> dark), matching PlayIntegrityFork.
+const THEME_ICON={auto:"◐",light:"☀",dark:"☾"};
 function applyTheme(t){
-  t=t==="light"?"light":"dark";
-  document.documentElement.setAttribute("data-theme",t);
-  $("#themeBtn").textContent=t==="light"?"☀":"☾";
+  t=(t==="light"||t==="dark")?t:"auto";
+  if(t==="auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme",t);
+  $("#themeBtn").textContent=THEME_ICON[t];
+  $("#themeBtn").title="Theme: "+t;
 }
-try{applyTheme(localStorage.getItem("ks-theme"));}catch(e){applyTheme("dark");}
+try{applyTheme(localStorage.getItem("ks-theme"));}catch(e){applyTheme("auto");}
 $("#themeBtn").onclick=()=>{
-  const n=document.documentElement.getAttribute("data-theme")==="light"?"dark":"light";
-  try{localStorage.setItem("ks-theme",n);}catch(e){}
-  applyTheme(n);
+  const cur=document.documentElement.getAttribute("data-theme")||"auto";
+  const next=cur==="auto"?"light":(cur==="light"?"dark":"auto");
+  try{if(next==="auto")localStorage.removeItem("ks-theme");else localStorage.setItem("ks-theme",next);}catch(e){}
+  applyTheme(next);
 };
 $("#refreshBtn").onclick=()=>{refresh();toast("Refreshed");};
 
@@ -362,14 +426,10 @@ function setTermFs(fs){
   $("#outCard").classList.toggle("term-fs",fs);
   $("#termExpand").textContent=fs?"✕":"⤢";
   document.body.style.overflow=fs?"hidden":"";
-  const t=$("#term");
   if(fs){
     $("#secOut").open=true;
-    requestAnimationFrame(()=>{
-      t.style.top=Math.ceil($("#secOut summary").getBoundingClientRect().bottom+12)+"px";
-      t.scrollTop=t.scrollHeight;
-    });
-  }else{t.style.top="";}
+    requestAnimationFrame(()=>{$("#term").scrollTop=$("#term").scrollHeight;});
+  }
 }
 $("#termExpand").onclick=e=>{e.preventDefault();e.stopPropagation();setTermFs(!$("#outCard").classList.contains("term-fs"));};
 $("#secOut").addEventListener("toggle",()=>{if(!$("#secOut").open&&$("#outCard").classList.contains("term-fs"))setTermFs(false);});

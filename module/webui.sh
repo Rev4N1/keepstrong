@@ -21,8 +21,19 @@ MODDIR=${0%/*}
 . "$MODDIR/detect.sh"
 ks_init
 
-_jesc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+_jesc() { printf '%s' "$1" | tr -d '\r\n' | sed 's/[[:cntrl:]]//g; s/\\/\\\\/g; s/"/\\"/g'; }
 _bool() { if [ "$1" = present ] || [ "$1" = "1" ]; then echo true; else echo false; fi; }
+_b64_write() {
+  _bw_dst="$1"; _bw_data="$2"; _bw_tmp="${_bw_dst}.tmp.$$"
+  if [ -z "$_bw_data" ]; then
+    : > "$_bw_tmp" && mv -f "$_bw_tmp" "$_bw_dst"
+  elif printf '%s' "$_bw_data" | ks_base64_d > "$_bw_tmp"; then
+    mv -f "$_bw_tmp" "$_bw_dst"
+  else
+    rm -f "$_bw_tmp" 2>/dev/null; unset _bw_dst _bw_data _bw_tmp; return 1
+  fi
+  unset _bw_dst _bw_data _bw_tmp; return 0
+}
 
 cmd="$1"; shift 2>/dev/null
 
@@ -58,13 +69,13 @@ case "$cmd" in
     printf '"beta_device":"%s",' "$(_jesc "$(ks_get beta_device)")"
     printf '"security_patch":"%s",' "$(_jesc "$(ks_get security_patch auto)")"
     printf '"interval_sec":"%s",' "$(_jesc "$(ks_get interval_sec 3600)")"
-    _n=0; [ -f "$KS_DIR/keybox.urls" ] && _n=$(grep -cE '^[[:space:]]*[^#[:space:]]' "$KS_DIR/keybox.urls" 2>/dev/null)
-    [ -n "$(ks_get keybox_url)" ] && _n=$((_n + 1))
+    _n=$({ [ -f "$KS_DIR/keybox.urls" ] && cat "$KS_DIR/keybox.urls"; _lv=$(ks_get keybox_url); [ -n "$_lv" ] && printf '%s\n' "$_lv"; } \
+      | tr -d '\r' | awk 'NF && !/^[[:space:]]*#/ && !seen[$0]++ { n++ } END { print n+0 }' 2>/dev/null)
     printf '"keybox_url_count":%s' "${_n:-0}"
     printf '}\n'
     ;;
   get) ks_get "$1" "$2" ;;
-  set) ks_set "$1" "$2"; echo ok ;;
+  set) ks_set "$1" "$2" && echo ok || { echo err >&2; exit 1; } ;;
   patch-set)
     # "auto"/empty -> follow PIFork; otherwise must be a valid YYYY-MM-DD.
     case "$1" in
@@ -74,25 +85,18 @@ case "$cmd" in
          else ks_set security_patch "$_old"; echo invalid; fi ;;
     esac ;;
   apps-get) [ -f "$KS_DIR/apps.list" ] && cat "$KS_DIR/apps.list" || echo "" ;;
-  apps-set)
-    printf '%s' "$1" | base64 -d > "$KS_DIR/apps.list" 2>/dev/null || {
-      _bb=$(ks_busybox); [ -n "$_bb" ] && printf '%s' "$1" | "$_bb" base64 -d > "$KS_DIR/apps.list" 2>/dev/null; }
-    echo ok ;;
+  apps-set) _b64_write "$KS_DIR/apps.list" "$1" && echo ok || { echo err >&2; exit 1; } ;;
   urls-get)
     # Merge the list file with the legacy single value, de-duplicated.
     { [ -f "$KS_DIR/keybox.urls" ] && cat "$KS_DIR/keybox.urls"; _lv=$(ks_get keybox_url); [ -n "$_lv" ] && printf '%s\n' "$_lv"; } \
-      | awk 'NF && !/^#/ && !seen[$0]++' ;;
+      | tr -d '\r' | awk 'NF && !/^[[:space:]]*#/ && !seen[$0]++' ;;
   urls-set)
-    printf '%s' "$1" | base64 -d > "$KS_DIR/keybox.urls" 2>/dev/null || {
-      _bb=$(ks_busybox); [ -n "$_bb" ] && printf '%s' "$1" | "$_bb" base64 -d > "$KS_DIR/keybox.urls" 2>/dev/null; }
+    _b64_write "$KS_DIR/keybox.urls" "$1" || { echo err >&2; exit 1; }
     # The list supersedes the single legacy value; clear it to avoid confusion.
     ks_set keybox_url ""
     echo ok ;;
   hide-get) [ -f "$KS_DIR/hma_hide.list" ] && cat "$KS_DIR/hma_hide.list" || echo "" ;;
-  hide-set)
-    printf '%s' "$1" | base64 -d > "$KS_DIR/hma_hide.list" 2>/dev/null || {
-      _bb=$(ks_busybox); [ -n "$_bb" ] && printf '%s' "$1" | "$_bb" base64 -d > "$KS_DIR/hma_hide.list" 2>/dev/null; }
-    echo ok ;;
+  hide-set) _b64_write "$KS_DIR/hma_hide.list" "$1" && echo ok || { echo err >&2; exit 1; } ;;
   check-kb) sh "$MODDIR/keybox_check.sh" ;;
   sync) sh "$MODDIR/sync.sh" action 2>&1; echo "---"; echo "sync complete" ;;
   log)
