@@ -42,16 +42,9 @@ mkdir -p "$TEESIM_DIR" 2>/dev/null
 TMP=$(mktemp -d 2>/dev/null || { mkdir -p "$KS_DIR/.kb.$$"; echo "$KS_DIR/.kb.$$"; })
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
-# Decoder + hasher, resolved once.
-B64=""
-if echo dGVzdA== | base64 -d >/dev/null 2>&1; then B64="base64 -d"; else
-  _bb=$(ks_busybox); [ -n "$_bb" ] && echo dGVzdA== | "$_bb" base64 -d >/dev/null 2>&1 && B64="$_bb base64 -d"
-fi
-SHA="sha256sum"; command -v sha256sum >/dev/null 2>&1 || { _bb=$(ks_busybox); [ -n "$_bb" ] && SHA="$_bb sha256sum"; }
-
 # Turn $TMP/raw into a validated $TMP/keybox.xml, or fail (rc 1).
 _decode_valid() {
-  if [ -n "$B64" ] && $B64 < "$TMP/raw" 2>/dev/null > "$TMP/dec" && head -c 4096 "$TMP/dec" 2>/dev/null | grep -q "Keybox"; then
+  if ks_base64_d < "$TMP/raw" > "$TMP/dec" && head -c 4096 "$TMP/dec" 2>/dev/null | grep -q "Keybox"; then
     cp -f "$TMP/dec" "$TMP/keybox.xml"; return 0
   elif head -c 4096 "$TMP/raw" 2>/dev/null | grep -q "Keybox"; then
     cp -f "$TMP/raw" "$TMP/keybox.xml"; return 0
@@ -61,7 +54,7 @@ _decode_valid() {
 
 # A download cut off partway still starts like a keybox, so the check above
 # passes; only a complete one ends with the closing tag. Also refuse the public
-# AOSP test keybox, which never gives STRONG. (From AlwaysStrong / Specter.)
+# AOSP test keybox, expired certs, or revoked keys so fallback endpoints get tried.
 _complete_usable() {
   if ! tail -c 512 "$TMP/keybox.xml" 2>/dev/null | grep -q '</AndroidAttestation>'; then
     ks_log "keybox_fetch: incomplete keybox, no closing tag ($URL)"; return 1
@@ -69,6 +62,13 @@ _complete_usable() {
   if ks_keybox_is_aosp "$TMP/keybox.xml"; then
     ks_log "keybox_fetch: endpoint served the AOSP test keybox, skipped ($URL)"; return 1
   fi
+  _chk=$(sh "$MODDIR/keybox_check.sh" --no-state "$TMP/keybox.xml" 2>/dev/null)
+  case "$_chk" in
+    EXPIRED)       ks_log "keybox_fetch: endpoint keybox is expired, skipped ($URL)"; return 1 ;;
+    NOT_YET_VALID) ks_log "keybox_fetch: endpoint keybox not yet valid, skipped ($URL)"; return 1 ;;
+    REVOKED:*)     ks_log "keybox_fetch: endpoint keybox is revoked (${_chk#REVOKED:}), skipped ($URL)"; return 1 ;;
+    AOSP)          ks_log "keybox_fetch: endpoint served the AOSP test keybox, skipped ($URL)"; return 1 ;;
+  esac
   return 0
 }
 
@@ -81,8 +81,8 @@ printf '%s\n' "$URLS" | while IFS= read -r URL; do
     ks_log "keybox_fetch: not a keybox ($URL)"; continue
   fi
   _complete_usable || continue
-  NEW=$($SHA < "$TMP/keybox.xml" 2>/dev/null | awk '{print tolower($1)}')
-  OLD=""; [ -s "$TEESIM_KEYBOX" ] && OLD=$($SHA < "$TEESIM_KEYBOX" 2>/dev/null | awk '{print tolower($1)}')
+  NEW=$(ks_sha256 < "$TMP/keybox.xml")
+  OLD=""; [ -s "$TEESIM_KEYBOX" ] && OLD=$(ks_sha256 < "$TEESIM_KEYBOX")
   if [ -n "$OLD" ] && [ "$OLD" = "$NEW" ]; then
     ks_log "keybox_fetch: already up to date (via $URL)"
     echo 2 > "$TMP/rc"; break
@@ -97,7 +97,7 @@ done
 
 RC=$(cat "$TMP/rc" 2>/dev/null)
 case "$RC" in
-  0) sh "$MODDIR/teesim_config.sh" >/dev/null 2>&1; exit 0 ;;
+  0) [ "${KS_IN_SYNC:-0}" = "1" ] || sh "$MODDIR/teesim_config.sh" >/dev/null 2>&1; exit 0 ;;
   2) exit 2 ;;
   *) ks_log "keybox_fetch: all endpoints failed"; exit 1 ;;
 esac
