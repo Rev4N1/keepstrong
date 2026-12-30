@@ -48,8 +48,9 @@ fi
 mkdir -p "$KS_DIR" 2>/dev/null
 printf 'system=%s\nvendor=%s\nboot=%s\n' "$DOT" "$DOT" "$DOT" > "$KS_DIR/security_patch.txt"
 
-if [ "$MODE" = "boot" ] && ks_on spoof_patch_props && _have_resetprop; then
-  for _p in ro.build.version.security_patch ro.vendor.build.security_patch ro.system.build.version.security_patch; do
+if { [ "$MODE" = "boot" ] || [ "$MODE" = "action" ]; } && ks_on spoof_patch_props && _have_resetprop; then
+  for _p in ro.build.version.security_patch ro.vendor.build.security_patch \
+            ro.system.build.version.security_patch ro.build.version.real_security_patch; do
     _cur=$(resetprop "$_p" 2>/dev/null)
     [ -n "$_cur" ] && [ "$_cur" != "$DOT" ] && resetprop -n "$_p" "$DOT" 2>/dev/null
   done

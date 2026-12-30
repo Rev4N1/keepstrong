@@ -25,17 +25,19 @@ PIFDIR=$(ks_pif_dir) || fail "PlayIntegrityFork not installed"
 [ -f "$PIFDIR/migrate.sh" ] || fail "PIFork migrate.sh not found"
 
 W="$KS_DIR/pifbeta"; rm -rf "$W"; mkdir -p "$W" || fail "cannot create $W"
+trap 'rm -rf "$W"' EXIT INT TERM
 cd "$W" || fail "cannot enter $W"
 
+_abs_url() { case "$1" in http://*|https://*) printf '%s' "$1" ;; *) printf '%s%s' "$DEV_URL" "$1" ;; esac; }
 DEV_URL="https://developer.android.com"
 ks_fetch versions.html "$DEV_URL/about/versions" || fail "cannot reach developer.android.com"
 LATEST=$(grep -B4 -A2 'data-icon="preview' versions.html | grep -o 'href="/about/versions/.*[0-9]"' | cut -d\" -f2 | head -1)
 [ -n "$LATEST" ] || LATEST=$(grep -oE 'href="/about/versions/[0-9]{2}"' versions.html | cut -d\" -f2 | sort -ru | head -1)
 [ -n "$LATEST" ] || fail "no Beta found on the versions page"
-ks_fetch latest.html "$DEV_URL$LATEST" || fail "cannot read $LATEST"
+ks_fetch latest.html "$(_abs_url "$LATEST")" || fail "cannot read $LATEST"
 OTA_PAGE=$(grep -o 'href="[^"]*download-ota[^"]*"' latest.html | cut -d\" -f2 | sort -ru | head -1)
 [ -n "$OTA_PAGE" ] || fail "no OTA download page under $LATEST"
-ks_fetch ota.html "$DEV_URL$OTA_PAGE" || fail "cannot read $OTA_PAGE"
+ks_fetch ota.html "$(_abs_url "$OTA_PAGE")" || fail "cannot read $OTA_PAGE"
 
 # "codename|Model name" for every device in the Beta, in page order.
 grep -A1 '<tr id=' ota.html | awk '
@@ -55,7 +57,8 @@ DEVICE=""
 if [ -z "$DEVICE" ]; then
   [ -n "$WANT" ] && ks_log "pif_beta: '$WANT' is not in this Beta, picking a random device"
   _n=$(wc -l < devices.txt | tr -d ' ')
-  _r=${RANDOM:-$(date +%s)}
+  _r=$(od -An -N2 -tu2 /dev/urandom 2>/dev/null | tr -cd '0-9')
+  [ -n "$_r" ] || _r=$(( $(date +%s 2>/dev/null || echo 1) + $$ ))
   DEVICE=$(sed -n "$((_r % _n + 1))p" devices.txt | cut -d'|' -f1)
 fi
 MODEL=$(grep "^$DEVICE|" devices.txt | head -1 | cut -d'|' -f2-)
@@ -64,14 +67,14 @@ ZIP=$(grep -o ">${DEVICE}_beta-ota-[^<]*\.zip<" ota.html | head -1 | tr -d '<>')
 [ -n "$ZIP" ] || fail "no OTA zip for $DEVICE"
 # Only the start of the zip is needed: META-INF/com/android/metadata comes first.
 if command -v curl >/dev/null 2>&1; then
-  curl -fsL --connect-timeout 15 --max-time 60 -r 0-8191 -o meta.bin "$PREFIX/$ZIP" 2>/dev/null
+  ks_bounded 45 curl -fsL --connect-timeout 15 --max-time 40 -r 0-8191 -o meta.bin "$PREFIX/$ZIP" 2>/dev/null
 fi
 if ! grep -aq 'post-build=' meta.bin 2>/dev/null; then
   _bb=$(ks_busybox)
-  ( ulimit -f 16; if [ -n "$_bb" ]; then "$_bb" wget -q -T 25 -O meta.bin "$PREFIX/$ZIP"; else wget -q -T 25 -O meta.bin "$PREFIX/$ZIP"; fi ) 2>/dev/null
+  ( ulimit -f 16; if [ -n "$_bb" ]; then ks_bounded 45 "$_bb" wget -q -T 20 -O meta.bin "$PREFIX/$ZIP"; else ks_bounded 45 wget -q -T 20 -O meta.bin "$PREFIX/$ZIP"; fi ) 2>/dev/null
 fi
-FP=$(grep -am1 'post-build=' meta.bin 2>/dev/null | cut -d= -f2 | tr -d '\r')
-PATCH=$(grep -am1 'security-patch-level=' meta.bin 2>/dev/null | cut -d= -f2 | tr -d '\r')
+FP=$(grep -am1 'post-build=' meta.bin 2>/dev/null | sed 's/.*post-build=//' | tr -d '\r')
+PATCH=$(grep -am1 'security-patch-level=' meta.bin 2>/dev/null | sed 's/.*security-patch-level=//' | tr -d '\r')
 case "$FP" in google/*/*:*/*/*:user/release-keys) : ;; *) fail "could not read the fingerprint from $ZIP" ;; esac
 case "$PATCH" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) : ;; *) fail "could not read the security patch from $ZIP" ;; esac
 PRODUCT=$(printf '%s' "$FP" | cut -d/ -f2)
@@ -83,6 +86,7 @@ case "$DEVICE" in
   shiba|husky|akita|tokay|caiman|komodo|comet) SDK=34 ;;
   tegu|stallion) SDK=35 ;;
   frankel|blazer|mustang|rango) SDK=36 ;;
+  cubs|grizzly|kodiak|yogi) SDK=37 ;;
   *) SDK=37 ;;
 esac
 

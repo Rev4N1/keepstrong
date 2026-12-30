@@ -14,16 +14,29 @@ ks_on enabled || exit 0
   if ks_on spoof_boot_state; then sh "$MODDIR/post-fs-data.sh" 2>/dev/null; fi
 
   # Resolve ro.boot.vbmeta.digest early if it is still zero, and cache it so the
-  # root-of-trust override has a real hash to use.
+  # root-of-trust override has a real hash to use. Check the active A/B slot first.
   _vh=$(resetprop ro.boot.vbmeta.digest 2>/dev/null | tr 'A-F' 'a-f' | tr -d ' \t\r\n')
   case "$_vh" in
     ''|*[!0-9a-f]*|0000000000000000000000000000000000000000000000000000000000000000)
-      for p in /dev/block/by-name/vbmeta /dev/block/by-name/vbmeta_a /dev/block/bootdevice/by-name/vbmeta; do
-        [ -e "$p" ] && { _calc=$(dd if="$p" bs=4096 count=16 2>/dev/null | sha256sum 2>/dev/null | cut -d' ' -f1 | tr -d ' \t\r\n'); break; }
+      _slot=$(getprop ro.boot.slot_suffix 2>/dev/null | tr -cd '_a-zA-Z0-9')
+      _calc=""
+      for p in \
+        "/dev/block/by-name/vbmeta${_slot}" \
+        "/dev/block/bootdevice/by-name/vbmeta${_slot}" \
+        /dev/block/by-name/vbmeta /dev/block/by-name/vbmeta_a \
+        /dev/block/bootdevice/by-name/vbmeta; do
+        [ -e "$p" ] && { _calc=$(dd if="$p" bs=4096 count=16 2>/dev/null | ks_sha256 | tr -d ' \t\r\n'); break; }
       done
       case "$_calc" in
-        [0-9a-f]*) [ "${#_calc}" -eq 64 ] && { st_set boot_hash "$_calc"; _have_resetprop && resetprop -n ro.boot.vbmeta.digest "$_calc" 2>/dev/null; } ;;
-      esac ;;
+        [0-9a-f]*)
+          if [ "${#_calc}" -eq 64 ]; then
+            st_set boot_hash "$_calc"
+            if ks_on spoof_boot_state && _have_resetprop; then
+              resetprop -n ro.boot.vbmeta.digest "$_calc" 2>/dev/null
+            fi
+          fi ;;
+      esac
+      unset _slot _calc ;;
     *) st_set boot_hash "$_vh" ;;
   esac
 
