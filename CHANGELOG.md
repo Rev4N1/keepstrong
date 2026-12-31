@@ -1,3 +1,18 @@
+# v0.7.3
+
+- **Instant apply for all local WebUI settings.** Settings that do not need a
+  network fetch now take effect immediately when changed in the WebUI (when
+  KeepStrong is enabled), without running a full Sync:
+  - **TEESimulator mode** and **Security patch** rewrite TEESimulator's
+    `config.json` (plus `sync_patch.sh` for patch) and run `killpi.sh`.
+  - **Extra target apps** and **Auto-target all apps** update TEESimulator's
+    `config.json` and HMA-OSS (if enabled) live.
+  - **Extra apps to hide** and turning **Manage HMA-OSS** on merge into HMA-OSS
+    immediately.
+  - Turning **Re-assert PIF flags**, **Spoof boot state**, or **Spoof patch
+    props** on applies immediately (`killpi.sh` for PIF flags; turning the prop
+    toggles off notes that a reboot restores original ROM props).
+
 # v0.7.2
 
 - **Vending fingerprint moved to Advanced & applied immediately.** Moved the
