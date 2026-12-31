@@ -106,6 +106,7 @@ teesim_mode generation
 security_patch auto
 pif_source canary
 beta_device
+vending_fingerprint
 interval_sec 3600
 keybox_url
 "

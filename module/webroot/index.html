@@ -174,6 +174,10 @@
     <label class="field" id="betaDevField"><span>Beta device</span>
       <input class="inp" id="betaDev" placeholder="random" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <div class="btns" id="betaDevBtns"><button id="saveBetaDev">Save device</button></div>
+    <label class="field"><span>Vending fingerprint</span>
+      <input class="inp" id="vendFp" placeholder="auto" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <div class="note" style="margin-top:0">auto = PIF fingerprint on A13+ (keeps a custom value already in PIFork). Set to 0 for your ROM's own fingerprint, or paste your device's official stock fingerprint (e.g. Nothing/Pong/...).</div>
+    <div class="btns"><button id="saveVendFp">Save vending print</button></div>
     <div class="row" style="flex-direction:column;align-items:stretch"><div class="lbl"><b>TEESimulator mode</b></div>
       <div class="seg" id="teesimMode"><button type="button" data-mode="generation">Generation (Default)</button><button type="button" data-mode="patch">Patch</button></div>
       <div class="note" id="modeHint" style="margin-top:2px"></div></div>
@@ -282,6 +286,7 @@ async function refresh(){
     showMode(s.teesim_mode);
     showSrc(s.pif_source);
     $("#betaDev").value=s.beta_device||"";
+    $("#vendFp").value=s.vending_fingerprint||"";
   }catch(e){termWrite("ERROR: "+e.message);}
   try{const v=await exec(`${SH} version`);if(v.stdout.trim())$("#ver").textContent=v.stdout.trim()+" · orchestrator";}catch(e){}
   try{const a=await exec(`${SH} apps-get`);$("#apps").value=a.stdout.replace(/\s+$/,"");}catch(e){}
@@ -369,6 +374,13 @@ $("#saveBetaDev").onclick=async()=>{
   const v=($("#betaDev").value||"").trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
   $("#betaDev").value=v;
   await exec(`${SH} set beta_device ${v}`);toast("Beta device: "+(v||"random"));
+};
+$("#saveVendFp").onclick=async()=>{
+  const v=($("#vendFp").value||"").trim();
+  const r=await exec(`${SH} vending-set ${b64(v)}`);
+  const out=(r.stdout||"").trim();
+  $("#vendFp").value=out==="auto"?"":out;
+  toast(out==="auto"?"Vending fingerprint: auto (applies on next Sync)":"Vending fingerprint saved (applies on next Sync)");
 };
 // TEESimulator mode: segmented toggle like PlayIntegrityFork's AutoPIF mode.
 const MODE_HINT={

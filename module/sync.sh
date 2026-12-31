@@ -71,15 +71,18 @@ if ks_on run_pif_action && [ "$_kind" != "none" ] && { [ "$MODE" = "action" ] ||
   elif [ -f "$_dir/autopif4.sh" ]; then
     ks_say "[1/6] PlayIntegrityFork: running autopif4.sh (fresh fingerprint)..."
     _mflag=""; [ -f "$_dir/skipmatchdevice" ] || _mflag="-m"
-    if ( unset ASH_STANDALONE; sh "$_dir/autopif4.sh" $_mflag >/dev/null 2>&1 ); then
+    _pifsh="/system/bin/sh"; [ -x "$_pifsh" ] || _pifsh="sh"
+    if ( set +o standalone 2>/dev/null; unset ASH_STANDALONE; "$_pifsh" "$_dir/autopif4.sh" $_mflag >/dev/null 2>&1 ); then
       ks_log "sync: autopif4.sh finished"
     else
       ks_say "      autopif4.sh failed, keeping the current print"
     fi
-    unset _mflag
+    unset _mflag _pifsh
   elif [ -f "$_dir/action.sh" ]; then
     ks_say "[1/6] PlayIntegrityFork: running its action.sh (fresh fingerprint)..."
-    MMRL=true sh "$_dir/action.sh" >/dev/null 2>&1 || ks_say "      PIFork action.sh failed, keeping the current print"
+    _pifsh="/system/bin/sh"; [ -x "$_pifsh" ] || _pifsh="sh"
+    ( set +o standalone 2>/dev/null; unset ASH_STANDALONE; MMRL=true "$_pifsh" "$_dir/action.sh" >/dev/null 2>&1 ) || ks_say "      PIFork action.sh failed, keeping the current print"
+    unset _pifsh
   else
     ks_say "[1/6] PlayIntegrityFork: no autopif4.sh / action.sh found, skipped"
   fi

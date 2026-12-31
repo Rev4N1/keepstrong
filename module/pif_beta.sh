@@ -106,11 +106,21 @@ sh "$PIFDIR/migrate.sh" -i pif.prop >/dev/null 2>&1
 
 # Keep the user's Advanced Settings from the current file, like autopif4 does.
 OLD="$PIFDIR/custom.pif.prop"
-_bb=$(ks_busybox); SED_I="sed -i"; [ -n "$_bb" ] && SED_I="$_bb sed -i"
 if [ -f "$OLD" ]; then
   for _s in spoofBuild spoofProps spoofProvider spoofSignature spoofVendingFinger spoofVendingSdk verboseLogs; do
-    _v=$(grep -m1 "^$_s=" "$OLD" | cut -d= -f2 | cut -d'#' -f1 | tr -d ' \r')
-    [ -n "$_v" ] && $SED_I "s;^$_s=.*;$_s=$_v;" custom.pif.prop
+    _v=$(grep -m1 "^$_s=" "$OLD" | cut -d= -f2- | cut -d'#' -f1 | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    if [ -n "$_v" ]; then
+      _hit=0
+      { while IFS= read -r _l || [ -n "$_l" ]; do
+          case "$_l" in
+            "$_s="*) if [ "$_hit" = 0 ]; then printf '%s=%s\n' "$_s" "$_v"; _hit=1; fi ;;
+            *) printf '%s\n' "$_l" ;;
+          esac
+        done < custom.pif.prop
+        if [ "$_hit" = 0 ]; then printf '%s=%s\n' "$_s" "$_v"; fi
+      } > custom.pif.prop.tmp && mv -f custom.pif.prop.tmp custom.pif.prop
+      rm -f custom.pif.prop.tmp
+    fi
   done
   cp -f "$OLD" "$OLD.bak"
 fi

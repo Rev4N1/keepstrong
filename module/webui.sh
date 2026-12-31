@@ -6,6 +6,7 @@
 #   get KEY           -> raw value
 #   set KEY VALUE     -> persist a setting
 #   patch-set DATE    -> force the security patch (YYYY-MM-DD) or "auto"
+#   vending-set <b64> -> set vending_fingerprint ("", "0", "1", or custom fp)
 #   apps-get          -> contents of apps.list
 #   apps-set <b64>    -> replace apps.list from base64
 #   urls-get          -> keybox endpoints, one per line (file + legacy value)
@@ -67,6 +68,7 @@ case "$cmd" in
     printf '"teesim_mode":"%s",' "$(_jesc "$(ks_get teesim_mode generation)")"
     printf '"pif_source":"%s",' "$(_jesc "$(ks_get pif_source canary)")"
     printf '"beta_device":"%s",' "$(_jesc "$(ks_get beta_device)")"
+    printf '"vending_fingerprint":"%s",' "$(_jesc "$(ks_get vending_fingerprint)")"
     printf '"security_patch":"%s",' "$(_jesc "$(ks_get security_patch auto)")"
     printf '"interval_sec":"%s",' "$(_jesc "$(ks_get interval_sec 3600)")"
     _n=$({ [ -f "$KS_DIR/keybox.urls" ] && cat "$KS_DIR/keybox.urls"; _lv=$(ks_get keybox_url); [ -n "$_lv" ] && printf '%s\n' "$_lv"; } \
@@ -84,6 +86,18 @@ case "$cmd" in
          if _p=$(ks_forced_patch); then ks_set security_patch "$_p"; echo "$_p"
          else ks_set security_patch "$_old"; echo invalid; fi ;;
     esac ;;
+  vending-set)
+    _v=""
+    if [ -n "$1" ]; then
+      _v=$(printf '%s' "$1" | ks_base64_d | tr -d '\r\n' | sed 's/["\\]//g; s/[[:cntrl:]]//g; s/^[[:space:]]*//; s/[[:space:]]*$//') || { echo err >&2; exit 1; }
+    fi
+    case "$_v" in
+      ''|auto|AUTO|Auto) ks_set vending_fingerprint ""; echo auto ;;
+      0|off|OFF|Off|rom|ROM) ks_set vending_fingerprint "0"; echo 0 ;;
+      1|pif|PIF) ks_set vending_fingerprint "1"; echo 1 ;;
+      *) ks_set vending_fingerprint "$_v"; printf '%s\n' "$_v" ;;
+    esac
+    unset _v ;;
   apps-get) [ -f "$KS_DIR/apps.list" ] && cat "$KS_DIR/apps.list" || echo "" ;;
   apps-set) _b64_write "$KS_DIR/apps.list" "$1" && echo ok || { echo err >&2; exit 1; } ;;
   urls-get)
