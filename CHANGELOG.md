@@ -1,3 +1,13 @@
+# v0.7.2
+
+- **Vending fingerprint moved to Advanced & applied immediately.** Moved the
+  **Vending fingerprint** field under Configuration → Advanced with a cleaner
+  hint, and tapping **Apply vending print** now writes `custom.pif.prop` and
+  runs PlayIntegrityFork's `killpi.sh` immediately without needing a full Sync.
+  Clearing the field back to `auto` immediately reverts `spoofVendingFinger` to
+  the SDK default (`1` on A13+ / `0` on ≤A12) while normal syncs continue to
+  preserve any custom value set manually in PIFork.
+
 # v0.7.1
 
 - **Custom Vending fingerprint (`spoofVendingFinger`).** Added `vending_fingerprint`
