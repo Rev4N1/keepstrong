@@ -1,3 +1,19 @@
+# v0.7.1
+
+- **Custom Vending fingerprint (`spoofVendingFinger`).** Added `vending_fingerprint`
+  (WebUI → Configuration → Vending fingerprint) so you can set Play Store's
+  `spoofVendingFinger` to your device's official stock fingerprint (e.g.
+  `Nothing/Pong/...`), `0` (ROM fingerprint), `1` (PIF fingerprint), or leave it
+  on `auto` — which now preserves any custom fingerprint already set in PIFork's
+  `custom.pif.prop` instead of resetting it to `1`. Switched PIF flag updates in
+  `pif_sync.sh` and `pif_beta.sh` to atomic, metacharacter-safe writes.
+- **Fix literal `\n` comments in `custom.pif.prop`.** `sync.sh` now disables
+  BusyBox `standalone` mode and runs PIFork's `autopif4.sh` / `action.sh`
+  explicitly through `/system/bin/sh` (`mksh`) so `autopif4.sh`'s footer comments
+  (`Canary Released` / `Estimated Expiry`) write real newlines instead of literal
+  `\n`. `pif_sync.sh` also repairs any existing literal `\n#` comment lines in
+  `custom.pif.prop`.
+
 # v0.7.0
 
 - **Keybox certificate validity & dead-mirror skipping.** `keybox_check.sh` now
