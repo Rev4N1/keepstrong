@@ -83,7 +83,9 @@ Everything lives in `/data/adb/keepstrong/`:
 
 Endpoints live in `keybox.urls` (one per line, tried in order); extra target
 apps in `apps.list`; extra HMA hide packages in `hma_hide.list`. All editable
-from the WebUI.
+from the WebUI. Settings that don't need a network fetch (TEESimulator mode,
+security patch, vending fingerprint, target apps, HMA hide-list, and the
+local prop/flag/target toggles) apply immediately when changed in the WebUI.
 
 > **System updates failing at 0%?** `spoof_patch_props` raises the phone's
 > security patch props to PIFork's patch. When that is newer than the ROM's own

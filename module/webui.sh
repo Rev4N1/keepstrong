@@ -35,6 +35,12 @@ _b64_write() {
   fi
   unset _bw_dst _bw_data _bw_tmp; return 0
 }
+_apply_targets() {
+  ks_on enabled || return 0
+  sh "$MODDIR/teesim_config.sh" >/dev/null 2>&1
+  ks_on manage_hma && sh "$MODDIR/hma_sync.sh" >/dev/null 2>&1
+  return 0
+}
 
 cmd="$1"; shift 2>/dev/null
 
@@ -77,15 +83,48 @@ case "$cmd" in
     printf '}\n'
     ;;
   get) ks_get "$1" "$2" ;;
-  set) ks_set "$1" "$2" && echo ok || { echo err >&2; exit 1; } ;;
+  set)
+    ks_set "$1" "$2" || { echo err >&2; exit 1; }
+    if ks_on enabled; then
+      case "$1" in
+        teesim_mode)
+          sh "$MODDIR/teesim_config.sh" >/dev/null 2>&1
+          ks_restart_gms >/dev/null 2>&1 ;;
+        auto_target)
+          _apply_targets ;;
+        manage_hma)
+          [ "$2" = "1" ] && sh "$MODDIR/hma_sync.sh" >/dev/null 2>&1 ;;
+        reassert_pif_flags)
+          if [ "$2" = "1" ]; then
+            sh "$MODDIR/pif_sync.sh" >/dev/null 2>&1
+            ks_restart_gms >/dev/null 2>&1
+          fi ;;
+        spoof_boot_state)
+          if [ "$2" = "1" ]; then
+            sh "$MODDIR/post-fs-data.sh" >/dev/null 2>&1
+            sh "$MODDIR/teesim_config.sh" >/dev/null 2>&1
+          fi ;;
+        spoof_patch_props)
+          [ "$2" = "1" ] && sh "$MODDIR/sync_patch.sh" action >/dev/null 2>&1 ;;
+      esac
+    fi
+    echo ok ;;
   patch-set)
     # "auto"/empty -> follow PIFork; otherwise must be a valid YYYY-MM-DD.
     case "$1" in
-      ''|auto|AUTO|Auto) ks_set security_patch auto; echo auto ;;
+      ''|auto|AUTO|Auto) ks_set security_patch auto; _p=auto ;;
       *) _old=$(ks_get security_patch auto); ks_set security_patch "$(printf '%s' "$1" | tr -cd '0-9-')"
-         if _p=$(ks_forced_patch); then ks_set security_patch "$_p"; echo "$_p"
-         else ks_set security_patch "$_old"; echo invalid; fi ;;
-    esac ;;
+         if _p=$(ks_forced_patch); then ks_set security_patch "$_p"
+         else ks_set security_patch "$_old"; echo invalid; unset _old _p; exit 0; fi
+         unset _old ;;
+    esac
+    if ks_on enabled; then
+      sh "$MODDIR/sync_patch.sh" action >/dev/null 2>&1
+      sh "$MODDIR/teesim_config.sh" >/dev/null 2>&1
+      ks_restart_gms >/dev/null 2>&1
+    fi
+    printf '%s\n' "$_p"
+    unset _p ;;
   vending-set)
     _v=""; _rst=0
     if [ -n "$1" ]; then
@@ -98,12 +137,17 @@ case "$cmd" in
       *) ks_set vending_fingerprint "$_v"; _out="$_v" ;;
     esac
     # Apply immediately to custom.pif.prop and bounce Play Store / DroidGuard.
-    KS_VENDING_RESET="$_rst" sh "$MODDIR/pif_sync.sh" >/dev/null 2>&1
-    ks_restart_gms >/dev/null 2>&1
+    if ks_on enabled; then
+      KS_VENDING_RESET="$_rst" sh "$MODDIR/pif_sync.sh" >/dev/null 2>&1
+      ks_restart_gms >/dev/null 2>&1
+    fi
     printf '%s\n' "$_out"
     unset _v _rst _out ;;
   apps-get) [ -f "$KS_DIR/apps.list" ] && cat "$KS_DIR/apps.list" || echo "" ;;
-  apps-set) _b64_write "$KS_DIR/apps.list" "$1" && echo ok || { echo err >&2; exit 1; } ;;
+  apps-set)
+    _b64_write "$KS_DIR/apps.list" "$1" || { echo err >&2; exit 1; }
+    _apply_targets
+    echo ok ;;
   urls-get)
     # Merge the list file with the legacy single value, de-duplicated.
     { [ -f "$KS_DIR/keybox.urls" ] && cat "$KS_DIR/keybox.urls"; _lv=$(ks_get keybox_url); [ -n "$_lv" ] && printf '%s\n' "$_lv"; } \
@@ -114,7 +158,12 @@ case "$cmd" in
     ks_set keybox_url ""
     echo ok ;;
   hide-get) [ -f "$KS_DIR/hma_hide.list" ] && cat "$KS_DIR/hma_hide.list" || echo "" ;;
-  hide-set) _b64_write "$KS_DIR/hma_hide.list" "$1" && echo ok || { echo err >&2; exit 1; } ;;
+  hide-set)
+    _b64_write "$KS_DIR/hma_hide.list" "$1" || { echo err >&2; exit 1; }
+    if ks_on enabled && ks_on manage_hma; then
+      sh "$MODDIR/hma_sync.sh" >/dev/null 2>&1
+    fi
+    echo ok ;;
   check-kb) sh "$MODDIR/keybox_check.sh" ;;
   sync) sh "$MODDIR/sync.sh" action 2>&1; echo "---"; echo "sync complete" ;;
   log)

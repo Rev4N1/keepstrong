@@ -179,8 +179,8 @@
       <div class="note" id="modeHint" style="margin-top:2px"></div></div>
     <label class="field"><span>Security patch</span>
       <input class="inp" id="secPatch" placeholder="auto" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-    <div class="note" style="margin-top:0">auto = use the patch of PlayIntegrityFork's fingerprint. A date (YYYY-MM-DD) forces that patch into both PlayIntegrityFork and TEESimulator.</div>
-    <div class="btns"><button id="savePatch">Save patch</button></div>
+    <div class="note" style="margin-top:0">auto = use the patch of PlayIntegrityFork's fingerprint. A date (YYYY-MM-DD) forces that patch into both PlayIntegrityFork and TEESimulator immediately.</div>
+    <div class="btns"><button id="savePatch">Apply patch</button></div>
     <label class="field"><span>Refresh interval (seconds)</span>
       <input class="inp" id="interval" inputmode="numeric" placeholder="3600"></label>
     <div class="btns"><button id="saveInterval">Save interval</button></div>
@@ -198,18 +198,18 @@
   <div class="card">
     <details id="secApps">
     <summary>Extra target apps<span class="chev">▾</span></summary>
-    <div class="note">One package per line. GMS, Play Store and GSF are always covered — add anything extra you want attested.</div>
+    <div class="note">One package per line. GMS, Play Store and GSF are always covered — add anything extra you want attested. Applied immediately.</div>
     <textarea class="inp" id="apps" placeholder="com.example.bank&#10;com.example.app" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-    <div class="btns"><button id="saveApps">Save apps</button></div>
+    <div class="btns"><button id="saveApps">Apply apps</button></div>
     </details>
   </div>
 
   <div class="card">
     <details id="secHide">
     <summary>Extra apps to hide<span class="chev">▾</span></summary>
-    <div class="note">Added to the built-in hide-list (root managers, Xposed, HMA). These packages get hidden from the target apps. Needs HMA opened once so it has a config.</div>
+    <div class="note">Added to the built-in hide-list (root managers, Xposed, HMA). These packages get hidden from the target apps. Needs HMA opened once so it has a config. Applied immediately.</div>
     <textarea class="inp" id="hide" placeholder="com.some.rootapp" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-    <div class="btns"><button id="saveHide">Save hide-list</button></div>
+    <div class="btns"><button id="saveHide">Apply hide-list</button></div>
     </details>
   </div>
 
@@ -300,12 +300,21 @@ const MIRRORS=[
   "https://rawbin.dpejoh.workers.dev/key"
 ];
 
+const INSTANT_BOTH=new Set(["auto_target"]);
+const INSTANT_ON=new Set(["manage_hma","reassert_pif_flags","spoof_boot_state","spoof_patch_props"]);
+const REBOOT_OFF=new Set(["spoof_boot_state","spoof_patch_props"]);
 document.querySelectorAll("input[data-k]").forEach(c=>{
   c.addEventListener("change",async()=>{
+    const k=c.dataset.k, on=c.checked;
+    c.disabled=true;
     try{
-      await exec(`${SH} set ${c.dataset.k} ${c.checked?1:0}`);
-      toast(c.dataset.k+": "+(c.checked?"on":"off"));
-    }catch(e){c.checked=!c.checked;toast("Could not save "+c.dataset.k);}
+      await exec(`${SH} set ${k} ${on?1:0}`);
+      let msg=k+": "+(on?"on":"off");
+      if(INSTANT_BOTH.has(k)||(on&&INSTANT_ON.has(k))) msg+=" — applied";
+      else if(!on&&REBOOT_OFF.has(k)) msg+=" (reboot to restore)";
+      toast(msg);
+    }catch(e){c.checked=!on;toast("Could not save "+k);}
+    finally{c.disabled=false;}
   });
 });
 $("#saveUrls").onclick=async()=>{
@@ -340,17 +349,27 @@ $("#saveInterval").onclick=async()=>{
   toast(raw<300?"Minimum interval is 300s — saved 300":"Interval saved");
 };
 $("#savePatch").onclick=async()=>{
-  const v=($("#secPatch").value||"").trim().replace(/[^0-9-]/g,"")||"auto";
-  const r=await exec(`${SH} patch-set ${v}`);const out=(r.stdout||"").trim();
-  if(out==="invalid"){toast("Not a valid date (YYYY-MM-DD)");refresh();return;}
-  $("#secPatch").value=out==="auto"?"":out;
-  toast(out==="auto"?"Security patch: auto (applies on next Sync)":"Security patch forced to "+out+" (applies on next Sync)");
+  const btn=$("#savePatch"); btn.disabled=true;
+  try{
+    const v=($("#secPatch").value||"").trim().replace(/[^0-9-]/g,"")||"auto";
+    const r=await exec(`${SH} patch-set ${v}`);const out=(r.stdout||"").trim();
+    if(out==="invalid"){toast("Not a valid date (YYYY-MM-DD)");refresh();return;}
+    $("#secPatch").value=out==="auto"?"":out;
+    toast(out==="auto"?"Security patch: auto (next Sync restores PIF's patch)":"Security patch: "+out+" — applied");
+  }catch(e){toast("Could not apply patch");}
+  finally{btn.disabled=false;}
 };
 $("#saveApps").onclick=async()=>{
-  await exec(`${SH} apps-set ${b64($("#apps").value)}`);toast("Apps saved");
+  const btn=$("#saveApps"); btn.disabled=true;
+  try{await exec(`${SH} apps-set ${b64($("#apps").value)}`);toast("Apps applied");}
+  catch(e){toast("Could not apply apps");}
+  finally{btn.disabled=false;}
 };
 $("#saveHide").onclick=async()=>{
-  await exec(`${SH} hide-set ${b64($("#hide").value)}`);toast("Hide-list saved");
+  const btn=$("#saveHide"); btn.disabled=true;
+  try{await exec(`${SH} hide-set ${b64($("#hide").value)}`);toast("Hide-list applied");}
+  catch(e){toast("Could not apply hide-list");}
+  finally{btn.disabled=false;}
 };
 // Fingerprint source: PIFork's Canary fetch or KeepStrong's Pixel Beta fetch.
 const SRC_HINT={
@@ -400,9 +419,12 @@ function showMode(m){
 document.querySelectorAll("#teesimMode button").forEach(b=>{
   b.onclick=async()=>{
     const m=b.dataset.mode;
+    const btns=document.querySelectorAll("#teesimMode button");
+    btns.forEach(x=>x.disabled=true);
     showMode(m);
-    try{await exec(`${SH} set teesim_mode ${m}`);toast("TEESimulator mode: "+m+" (applies on next Sync)");}
-    catch(e){toast("Could not save mode");refresh();}
+    try{await exec(`${SH} set teesim_mode ${m}`);toast("TEESimulator mode: "+m+" — applied");}
+    catch(e){toast("Could not apply mode");refresh();}
+    finally{btns.forEach(x=>x.disabled=false);}
   };
 });
 $("#syncBtn").onclick=()=>run(async()=>{
