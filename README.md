@@ -76,7 +76,7 @@ Everything lives in `/data/adb/keepstrong/`:
 | `spoof_patch_props` | 1 | Pin OS patch props to PIFork's patch (turn off if they fight) |
 | `pif_source` | canary | `canary` = PIFork's own fetch; `beta` = KeepStrong fetches the newest Pixel Beta print (Action/boot) |
 | `beta_device` | *(empty)* | Beta device: empty = random, `match` = this phone, or a codename (`tangorpro`, `grizzly`, ...) |
-| `vending_fingerprint` | *(empty)* | Play Store (`spoofVendingFinger`): empty/`auto` = preserve custom PIFork value else `1` on A13+ / `0` on ≤A12; `0` = ROM fingerprint; `1` = PIF fingerprint; or paste your device's stock fingerprint (e.g. `Nothing/Pong/...`) |
+| `vending_fingerprint` | *(empty)* | Play Store (`spoofVendingFinger`, WebUI → Advanced): empty/`auto` = PIF fingerprint on A13+ (preserves a custom PIFork value on sync); paste your device's official stock fingerprint (e.g. `Nothing/Pong/...`) to spoof only Play Store with it. Saving in WebUI applies immediately and runs `killpi.sh` |
 | `security_patch` | auto | `auto` = PIFork's patch; a date (`YYYY-MM-DD`) forces that patch into PIFork and TEESimulator |
 | `interval_sec` | 3600 | Refresh interval |
 | `keybox_url` | *(empty)* | Legacy single endpoint (use the WebUI list / `keybox.urls` instead) |

@@ -65,7 +65,9 @@ if ks_on reassert_pif_flags; then
   _sdk=$(getprop ro.build.version.sdk 2>/dev/null)
   case "$_vf" in
     ""|auto|AUTO|Auto)
-      _cur=$(sed -n 's/^spoofVendingFinger=//p' "$_src" 2>/dev/null | head -1 | cut -d'#' -f1 | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+      _cur=""
+      [ "${KS_VENDING_RESET:-0}" = "1" ] || \
+        _cur=$(sed -n 's/^spoofVendingFinger=//p' "$_src" 2>/dev/null | head -1 | cut -d'#' -f1 | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
       case "$_cur" in
         ""|0|1)
           _svf=1
@@ -84,9 +86,17 @@ if ks_on reassert_pif_flags; then
   _pif_set "$_src" spoofVendingFinger "$_svf"
   ks_log "pif_sync: spoofBuild=1 spoofProps=1 spoofVendingFinger=$_svf (SDK ${_sdk:-?}); other flags untouched"
   unset _svf _sdk
-elif [ -n "$_vf" ]; then
+elif [ -n "$_vf" ] || [ "${KS_VENDING_RESET:-0}" = "1" ]; then
   case "$_vf" in
-    auto|AUTO|Auto) : ;;
+    ""|auto|AUTO|Auto)
+      if [ "${KS_VENDING_RESET:-0}" = "1" ]; then
+        _svf=1
+        _sdk=$(getprop ro.build.version.sdk 2>/dev/null)
+        case "$_sdk" in ''|*[!0-9]*) : ;; *) [ "$_sdk" -le 32 ] && _svf=0 ;; esac
+        _pif_set "$_src" spoofVendingFinger "$_svf"
+        ks_log "pif_sync: spoofVendingFinger=$_svf (vending_fingerprint reset to auto)"
+        unset _svf _sdk
+      fi ;;
     0|off|OFF|Off|rom|ROM)
       _pif_set "$_src" spoofVendingFinger 0
       ks_log "pif_sync: spoofVendingFinger=0 (vending_fingerprint config)" ;;

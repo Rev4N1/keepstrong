@@ -87,17 +87,21 @@ case "$cmd" in
          else ks_set security_patch "$_old"; echo invalid; fi ;;
     esac ;;
   vending-set)
-    _v=""
+    _v=""; _rst=0
     if [ -n "$1" ]; then
       _v=$(printf '%s' "$1" | ks_base64_d | tr -d '\r\n' | sed 's/["\\]//g; s/[[:cntrl:]]//g; s/^[[:space:]]*//; s/[[:space:]]*$//') || { echo err >&2; exit 1; }
     fi
     case "$_v" in
-      ''|auto|AUTO|Auto) ks_set vending_fingerprint ""; echo auto ;;
-      0|off|OFF|Off|rom|ROM) ks_set vending_fingerprint "0"; echo 0 ;;
-      1|pif|PIF) ks_set vending_fingerprint "1"; echo 1 ;;
-      *) ks_set vending_fingerprint "$_v"; printf '%s\n' "$_v" ;;
+      ''|auto|AUTO|Auto) ks_set vending_fingerprint ""; _rst=1; _out=auto ;;
+      0|off|OFF|Off|rom|ROM) ks_set vending_fingerprint "0"; _out=0 ;;
+      1|pif|PIF) ks_set vending_fingerprint "1"; _out=1 ;;
+      *) ks_set vending_fingerprint "$_v"; _out="$_v" ;;
     esac
-    unset _v ;;
+    # Apply immediately to custom.pif.prop and bounce Play Store / DroidGuard.
+    KS_VENDING_RESET="$_rst" sh "$MODDIR/pif_sync.sh" >/dev/null 2>&1
+    ks_restart_gms >/dev/null 2>&1
+    printf '%s\n' "$_out"
+    unset _v _rst _out ;;
   apps-get) [ -f "$KS_DIR/apps.list" ] && cat "$KS_DIR/apps.list" || echo "" ;;
   apps-set) _b64_write "$KS_DIR/apps.list" "$1" && echo ok || { echo err >&2; exit 1; } ;;
   urls-get)

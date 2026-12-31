@@ -174,10 +174,6 @@
     <label class="field" id="betaDevField"><span>Beta device</span>
       <input class="inp" id="betaDev" placeholder="random" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <div class="btns" id="betaDevBtns"><button id="saveBetaDev">Save device</button></div>
-    <label class="field"><span>Vending fingerprint</span>
-      <input class="inp" id="vendFp" placeholder="auto" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-    <div class="note" style="margin-top:0">auto = PIF fingerprint on A13+ (keeps a custom value already in PIFork). Set to 0 for your ROM's own fingerprint, or paste your device's official stock fingerprint (e.g. Nothing/Pong/...).</div>
-    <div class="btns"><button id="saveVendFp">Save vending print</button></div>
     <div class="row" style="flex-direction:column;align-items:stretch"><div class="lbl"><b>TEESimulator mode</b></div>
       <div class="seg" id="teesimMode"><button type="button" data-mode="generation">Generation (Default)</button><button type="button" data-mode="patch">Patch</button></div>
       <div class="note" id="modeHint" style="margin-top:2px"></div></div>
@@ -192,6 +188,10 @@
     <div class="note" style="margin-top:0">Prop spoofing, on by default. PlayIntegrityFork also spoofs these, so if you see conflicts (props fighting, odd boot state) turn them off and let PIF own them.</div>
     <div class="row"><div class="lbl"><b>Spoof boot state</b><small>Locked / Verified boot props</small></div><label class="sw"><input type="checkbox" data-k="spoof_boot_state"><i></i></label></div>
     <div class="row"><div class="lbl"><b>Spoof patch props</b><small>Pin OS patch props to the attested one</small></div><label class="sw"><input type="checkbox" data-k="spoof_patch_props"><i></i></label></div>
+    <label class="field"><span>Vending fingerprint</span>
+      <input class="inp" id="vendFp" placeholder="auto" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <div class="note" style="margin-top:0">Leave empty (auto) to use PIF's fingerprint on A13+. Paste your device's official stock fingerprint (e.g. Nothing/Pong/...) to spoof only Play Store with it. Applied immediately via killpi.sh.</div>
+    <div class="btns"><button id="saveVendFp">Apply vending print</button></div>
     </details>
   </div>
 
@@ -376,11 +376,16 @@ $("#saveBetaDev").onclick=async()=>{
   await exec(`${SH} set beta_device ${v}`);toast("Beta device: "+(v||"random"));
 };
 $("#saveVendFp").onclick=async()=>{
-  const v=($("#vendFp").value||"").trim();
-  const r=await exec(`${SH} vending-set ${b64(v)}`);
-  const out=(r.stdout||"").trim();
-  $("#vendFp").value=out==="auto"?"":out;
-  toast(out==="auto"?"Vending fingerprint: auto (applies on next Sync)":"Vending fingerprint saved (applies on next Sync)");
+  const btn=$("#saveVendFp");
+  btn.disabled=true;
+  try{
+    const v=($("#vendFp").value||"").trim();
+    const r=await exec(`${SH} vending-set ${b64(v)}`);
+    const out=(r.stdout||"").trim();
+    $("#vendFp").value=out==="auto"?"":out;
+    toast(out==="auto"?"Vending fingerprint: auto — Play Store restarted":"Vending fingerprint applied — Play Store restarted");
+  }catch(e){toast("Could not apply vending fingerprint");}
+  finally{btn.disabled=false;}
 };
 // TEESimulator mode: segmented toggle like PlayIntegrityFork's AutoPIF mode.
 const MODE_HINT={
